@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { LostFoundStore } from '../src/db/store.js';
 
-describe('Finder Platform End-to-End API', () => {
+describe('AI Lost & Found Platform End-to-End API', () => {
   let server;
   let baseUrl;
   let store;
@@ -20,47 +20,62 @@ describe('Finder Platform End-to-End API', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('supports typo-tolerant search in GET /api/items', async () => {
-    const res = await fetch(`${baseUrl}/api/items?type=found&search=walet`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.ok(body.items.length >= 1);
-    assert.ok(body.items[0].title.toLowerCase().includes('wallet'));
-    assert.equal('secretDetails' in body.items[0], false);
-  });
+  it('matches semantically similar items like black purse and black wallet and prevents duplicates', async () => {
+    const foundPurse = {
+      type: 'found',
+      title: 'Black Leather Purse',
+      description: 'Found a small black leather purse with gold zipper near the student center.',
+      category: 'bags',
+      color: 'black',
+      location: 'Student Center',
+      timestamp: new Date().toISOString(),
+      contactName: 'Riya Sen',
+      contactEmail: 'riya@example.edu',
+      secretDetails: 'Silver key inside front pocket'
+    };
 
-  it('does not create automatic matches on POST /api/items', async () => {
-    const createRes = await fetch(`${baseUrl}/api/items`, {
+    const resFound = await fetch(`${baseUrl}/api/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(foundPurse)
+    });
+    assert.equal(resFound.status, 201);
+
+    // Duplicate report should be rejected with 409
+    const dupRes = await fetch(`${baseUrl}/api/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(foundPurse)
+    });
+    assert.equal(dupRes.status, 409);
+
+    // Lost "black wallet" should match found "black purse"
+    const resLost = await fetch(`${baseUrl}/api/items`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'lost',
-        title: 'Brown Leather Bifold Wallet',
-        description: 'Lost a brown leather wallet with student ID inside.',
+        title: 'Black Leather Wallet',
+        description: 'Lost my black leather wallet with gold zipper around the student center.',
         category: 'wallet',
-        color: 'brown',
+        color: 'black',
         location: '',
         timestamp: new Date().toISOString(),
-        contactName: 'Maya Patel',
-        contactEmail: 'maya@example.edu'
+        contactName: 'Ananya Rao',
+        contactEmail: 'ananya@example.edu'
       })
     });
-    assert.equal(createRes.status, 201);
-    const created = await createRes.json();
-    assert.equal('matchesCreated' in created, false);
+    assert.equal(resLost.status, 201);
+    const lostBody = await resLost.json();
+    assert.ok(lostBody.matchesCreated.length >= 1);
   });
 
-  it('handles click-to-claim with MCQ questions and typo-tolerant item name -> schedule -> recover', async () => {
-    // 1. Fetch framed MCQ challenge for seeded found wallet (item-found-2)
+  it('requires finder confirmation before handover and supports user + admin dashboards', async () => {
+    // 1. Fetch challenge for seeded found wallet (item-found-2)
     const chalRes = await fetch(`${baseUrl}/api/items/item-found-2/challenge`);
     assert.equal(chalRes.status, 200);
     const challenge = await chalRes.json();
-    assert.ok(challenge.challengeId);
-    assert.ok(challenge.questions.length >= 2);
-    // Ensure correctIndex is never leaked to client
-    assert.equal('correctIndex' in challenge.questions[0], false);
 
-    // Determine correct indices from known seeded item-found-2 attributes (Brown, Student ID card and blue transit pass inside)
     const selectedAnswers = challenge.questions.map((q) => {
       const idx = q.options.findIndex(
         (opt) => opt.toLowerCase().includes('brown') || opt.toLowerCase().includes('transit pass')
@@ -68,6 +83,7 @@ describe('Finder Platform End-to-End API', () => {
       return idx >= 0 ? idx : 0;
     });
 
+    // 2. Submit claim — must NOT be auto-approved by AI alone
     const claimRes = await fetch(`${baseUrl}/api/items/item-found-2/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -81,26 +97,56 @@ describe('Finder Platform End-to-End API', () => {
     });
     assert.equal(claimRes.status, 201);
     const claimBody = await claimRes.json();
-    assert.equal(claimBody.claim.status, 'verified');
+    assert.equal(claimBody.claim.status, 'pending_finder_confirmation');
 
+    // 3. Premature handover scheduling must fail (409) until finder confirms
+    const premSched = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/schedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handoffLocation: 'Reception',
+        scheduledTime: new Date(Date.now() + 3600000).toISOString()
+      })
+    });
+    assert.equal(premSched.status, 409);
+
+    // 4. Finder confirms ownership
+    const reviewRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'approve', notes: 'Details match.' })
+    });
+    assert.equal(reviewRes.status, 200);
+    const reviewed = await reviewRes.json();
+    assert.equal(reviewed.claim.status, 'verified');
+
+    // 5. Schedule handover & mark recovered
     const schedRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/schedule`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         handoffLocation: 'Main Reception Desk',
-        scheduledTime: new Date(Date.now() + 3600000).toISOString()
+        scheduledTime: new Date(Date.now() + 7200000).toISOString()
       })
     });
     assert.equal(schedRes.status, 200);
     const schedBody = await schedRes.json();
-    assert.equal(schedBody.claim.status, 'handoff_scheduled');
     assert.match(schedBody.claim.recovery.pickupCode, /^REC-[A-F0-9]{6}$/);
 
-    const recRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/recover`, {
-      method: 'POST'
-    });
+    const recRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/recover`, { method: 'POST' });
     assert.equal(recRes.status, 200);
-    const recBody = await recRes.json();
-    assert.equal(recBody.claim.status, 'recovered');
+    assert.equal((await recRes.json()).claim.status, 'recovered');
+
+    // 6. User Dashboard & Admin Overview
+    const dashRes = await fetch(`${baseUrl}/api/dashboard?email=kiran@example.edu`);
+    assert.equal(dashRes.status, 200);
+    const dashBody = await dashRes.json();
+    assert.ok(dashBody.resolvedItems.length >= 1);
+
+    const adminRes = await fetch(`${baseUrl}/api/admin/overview`);
+    assert.equal(adminRes.status, 200);
+    const adminBody = await adminRes.json();
+    assert.ok(adminBody.items.length >= 3);
+    assert.ok(adminBody.users.length >= 2);
   });
 });

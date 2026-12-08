@@ -108,22 +108,60 @@ function createInitialSeed() {
     }
   ];
 
+  const matches = [
+    {
+      id: 'match-seed-1',
+      lostItemId: 'item-lost-1',
+      foundItemId: 'item-found-1',
+      score: 0.87,
+      breakdown: {
+        image: 0.84,
+        description: 0.9,
+        category: 1.0,
+        location: 0.72,
+        time: 0.95
+      },
+      reasoning: 'High semantic & visual similarity (Apple laptop / MacBook Pro in blue/navy sleeve) and matching Central Library timeline.',
+      status: 'potential',
+      createdAt: h(3.7),
+      updatedAt: h(3.7)
+    }
+  ];
   const claims = [];
   const challenges = [];
+  const suspendedUsers = [];
 
-  const notifications = [];
+  const notifications = [
+    {
+      id: 'notif-seed-1',
+      recipientEmail: 'aarav@example.edu',
+      type: 'match_found',
+      title: 'Potential Match Found (87% similarity)',
+      message: 'A found Apple laptop in a dark blue case may match your lost MacBook Pro. View the match and answer verification questions to claim.',
+      matchId: 'match-seed-1',
+      read: false,
+      createdAt: h(3.7)
+    }
+  ];
 
   const agentLogs = [
     {
       id: 'log-seed-1',
       agent: 'Visual Review',
-      action: 'Reviewed found report: "Apple Laptop in Dark Blue Padded Case"',
-      detail: 'Identified as electronics (blue, gray). Ready for owner lookup.',
+      action: 'Analyzed found report: "Apple Laptop in Dark Blue Padded Case"',
+      detail: 'Identified as electronics (blue, gray).',
       timestamp: h(3.8)
+    },
+    {
+      id: 'log-seed-2',
+      agent: 'AI Matching Engine',
+      action: 'Detected 87% similarity between lost MacBook and found Apple Laptop',
+      detail: 'Awaiting owner claim and finder confirmation.',
+      timestamp: h(3.7)
     }
   ];
 
-  return { items, claims, challenges, notifications, agentLogs };
+  return { items, matches, claims, challenges, suspendedUsers, notifications, agentLogs };
 }
 
 /**
@@ -185,6 +223,70 @@ export class LostFoundStore {
     this.data.items.unshift(item);
     this.save();
     return item;
+  }
+
+  findDuplicateItem({ type, title, contactEmail }) {
+    const normTitle = (title || '').trim().toLowerCase();
+    const normEmail = (contactEmail || '').trim().toLowerCase();
+    return this.data.items.find(
+      (i) =>
+        i.type === type &&
+        i.contactEmail.toLowerCase() === normEmail &&
+        i.title.trim().toLowerCase() === normTitle &&
+        !['recovered', 'expired', 'removed'].includes(i.status)
+    ) || null;
+  }
+
+  getMatches() {
+    if (!Array.isArray(this.data.matches)) this.data.matches = [];
+    return this.data.matches;
+  }
+
+  getMatchById(id) {
+    return this.getMatches().find((m) => m.id === id) || null;
+  }
+
+  findExistingMatch(lostItemId, foundItemId) {
+    return this.getMatches().find(
+      (m) => m.lostItemId === lostItemId && m.foundItemId === foundItemId
+    ) || null;
+  }
+
+  addMatch(match) {
+    if (!Array.isArray(this.data.matches)) this.data.matches = [];
+    this.data.matches.unshift(match);
+    this.save();
+    return match;
+  }
+
+  updateMatch(id, patch) {
+    const matches = this.getMatches();
+    const idx = matches.findIndex((m) => m.id === id);
+    if (idx === -1) return null;
+    matches[idx] = { ...matches[idx], ...patch, updatedAt: new Date().toISOString() };
+    this.save();
+    return matches[idx];
+  }
+
+  isUserSuspended(email) {
+    if (!Array.isArray(this.data.suspendedUsers)) return false;
+    return this.data.suspendedUsers.includes((email || '').toLowerCase());
+  }
+
+  setUserSuspended(email, suspended) {
+    if (!Array.isArray(this.data.suspendedUsers)) this.data.suspendedUsers = [];
+    const norm = (email || '').trim().toLowerCase();
+    if (!norm) return;
+    if (suspended && !this.data.suspendedUsers.includes(norm)) {
+      this.data.suspendedUsers.push(norm);
+    } else if (!suspended) {
+      this.data.suspendedUsers = this.data.suspendedUsers.filter((e) => e !== norm);
+    }
+    this.save();
+  }
+
+  getSuspendedUsers() {
+    return Array.isArray(this.data.suspendedUsers) ? this.data.suspendedUsers : [];
   }
 
   updateItem(id, patch) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FINDER. — Lost &amp; Found Recovery Platform</title>
+  <title>FINDER. — AI Lost &amp; Found Platform</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -17,14 +17,20 @@
 
       <nav class="main-nav" aria-label="Primary navigation">
         <div class="nav-list" role="tablist" aria-label="Platform sections">
-          <button type="button" role="tab" id="tab-find" aria-selected="true" aria-controls="panel-find" class="nav-link active">
-            FIND <span id="badge-items" class="nav-count">0</span>
+          <button type="button" role="tab" id="tab-home" aria-selected="true" aria-controls="panel-home" class="nav-link active">
+            HOME
           </button>
-          <button type="button" role="tab" id="tab-report" aria-selected="false" aria-controls="panel-report" class="nav-link">
-            REPORT
+          <button type="button" role="tab" id="tab-lost" aria-selected="false" aria-controls="panel-lost" class="nav-link">
+            REPORT LOST
           </button>
-          <button type="button" role="tab" id="tab-agents" aria-selected="false" aria-controls="panel-agents" class="nav-link">
-            ACTIVITY <span id="badge-claims" class="nav-count">0</span>
+          <button type="button" role="tab" id="tab-found" aria-selected="false" aria-controls="panel-found" class="nav-link">
+            REPORT FOUND
+          </button>
+          <button type="button" role="tab" id="tab-dashboard" aria-selected="false" aria-controls="panel-dashboard" class="nav-link">
+            DASHBOARD <span id="badge-dash" class="nav-count">0</span>
+          </button>
+          <button type="button" role="tab" id="tab-admin" aria-selected="false" aria-controls="panel-admin" class="nav-link">
+            ADMIN
           </button>
         </div>
       </nav>
@@ -35,158 +41,110 @@
     </div>
   </header>
 
-  <section class="hero-band" aria-label="Platform overview">
-    <div class="container hero-grid">
-      <div class="hero-copy">
-        <span id="ai-status-pill" class="hero-pill" aria-live="polite">
-          ● AI-POWERED RECOVERY · GOOGLE GEMINI
-        </span>
-        <h1 class="hero-title">
-          We reunite <span class="hero-accent">lost things.</span>
-        </h1>
-        <p class="hero-subtitle">
-          Check items that have been found, select yours to take the next step, and confirm ownership with a private detail. Spelling mistakes are completely fine.
-        </p>
-        <div class="hero-cta-row">
-          <button type="button" id="cta-find-btn" class="btn btn-ink">
-            FIND MISSING ITEM
-          </button>
-          <button type="button" id="cta-report-btn" class="btn btn-periwinkle">
-            REPORT AN ITEM ↗
-          </button>
-        </div>
-      </div>
-
-      <div class="hero-stats" aria-label="Live statistics">
-        <article class="stat-tile tile-periwinkle">
-          <strong id="stat-total" class="stat-number">0</strong>
-          <span class="stat-caption">REPORTED ITEMS</span>
-        </article>
-        <article class="stat-tile tile-coral">
-          <strong id="stat-claims" class="stat-number">0</strong>
-          <span class="stat-caption">ACTIVE CLAIMS</span>
-        </article>
-        <article class="stat-tile tile-sage">
-          <strong id="stat-recovered" class="stat-number">0</strong>
-          <span class="stat-caption">ITEMS RETURNED · <span id="stat-alerts">0</span> NEW ALERTS</span>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <div class="ticker-bar" aria-hidden="true">
-    <div class="ticker-track">
-      <span>CHECK MISSING ITEMS</span>
-      <span class="ticker-star">✦</span>
-      <span>TYPO-TOLERANT SEARCH</span>
-      <span class="ticker-star">✦</span>
-      <span>PRIVATE OWNERSHIP CHECK</span>
-      <span class="ticker-star">✦</span>
-      <span>SAFE HANDOFF</span>
-      <span class="ticker-star">✦</span>
-      <span>POWERED BY GOOGLE GEMINI</span>
-    </div>
-  </div>
-
   <main id="main-content" class="container main-layout" tabindex="-1">
     <div id="global-toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <!-- PANEL 1: FIND MISSING ITEMS -->
-    <section id="panel-find" role="tabpanel" aria-labelledby="tab-find" class="panel">
-      <div class="panel-header browse-header">
-        <div>
-          <h2>Find Missing Items</h2>
-          <p>Search below (spelling mistakes are fine). If you see your item, click it to take the next step.</p>
+    <!-- PANEL 1: HOMEPAGE -->
+    <section id="panel-home" role="tabpanel" aria-labelledby="tab-home" class="panel">
+      <div class="hero-band">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span id="ai-status-pill" class="hero-pill" aria-live="polite">
+              ● AI MATCHING · GOOGLE GEMINI
+            </span>
+            <h1 class="hero-title">
+              Lost something? <span class="hero-accent">Found something?</span>
+            </h1>
+            <p class="hero-subtitle">
+              A simple, secure platform that connects people who lost belongings with those who found them — powered by semantic AI matching and finder-confirmed ownership checks.
+            </p>
+          </div>
+
+          <div class="hero-stats" aria-label="Platform summary">
+            <article class="stat-tile tile-periwinkle">
+              <strong id="stat-total" class="stat-number">0</strong>
+              <span class="stat-caption">ACTIVE REPORTS</span>
+            </article>
+            <article class="stat-tile tile-coral">
+              <strong id="stat-matches" class="stat-number">0</strong>
+              <span class="stat-caption">POTENTIAL MATCHES</span>
+            </article>
+            <article class="stat-tile tile-sage">
+              <strong id="stat-recovered" class="stat-number">0</strong>
+              <span class="stat-caption">ITEMS RETURNED</span>
+            </article>
+          </div>
         </div>
-        <div class="filter-bar">
-          <label for="filter-type" class="sr-only">Filter by type</label>
-          <select id="filter-type">
-            <option value="">All Reports</option>
-            <option value="found" selected>Found Items</option>
-            <option value="lost">Lost Items</option>
-          </select>
-          <label for="filter-search" class="sr-only">Search items</label>
-          <input id="filter-search" type="search" placeholder="Search item, color, keyword...">
+
+        <!-- Two Prominent Action Cards -->
+        <div class="action-cards-grid">
+          <article class="card action-card tile-coral-soft">
+            <span class="tag tag-lost">FOR OWNERS</span>
+            <h2>Report Lost Item</h2>
+            <p>Missing your laptop, wallet, keys, or bag? Share a quick description and photo — our AI immediately scans found reports for potential matches.</p>
+            <button type="button" id="home-lost-btn" class="btn btn-ink">FIND MY ITEM →</button>
+          </article>
+
+          <article class="card action-card tile-sage-soft">
+            <span class="tag tag-found">FOR FINDERS</span>
+            <h2>Report Found Item</h2>
+            <p>Picked up something someone left behind? Post it safely with private verification details so only the rightful owner can claim it.</p>
+            <button type="button" id="home-found-btn" class="btn btn-sage">SUBMIT FOUND ITEM →</button>
+          </article>
         </div>
       </div>
 
-      <div id="items-grid" class="items-grid"></div>
-
-      <!-- NEXT STEP: CLAIM & VERIFY DRAWER/CARD -->
-      <section id="claim-section" class="card claim-panel" aria-live="polite" hidden>
-        <div class="claim-header">
+      <!-- AI Match Results Section -->
+      <section class="section-block" aria-labelledby="heading-matches">
+        <div class="panel-header browse-header">
           <div>
-            <span class="tag tag-found">NEXT STEP · OWNERSHIP CHECK</span>
-            <h3 id="claim-selected-title">Selected Item</h3>
-            <p id="claim-selected-desc" class="field-hint"></p>
+            <h2 id="heading-matches">Potential AI Matches</h2>
+            <p>Match scores help surface likely candidates — ownership is never approved without verification and finder confirmation.</p>
           </div>
-          <button type="button" id="close-claim-btn" class="btn btn-white btn-sm">CLOSE</button>
         </div>
+        <div id="home-matches-grid" class="items-grid"></div>
+      </section>
 
-        <form id="claim-form" class="form-grid" novalidate>
-          <div class="form-field">
-            <label for="claim-item-name">Item Name <span class="required">*</span></label>
-            <input id="claim-item-name" name="itemName" type="text" required minlength="2" maxlength="120"
-                   placeholder="e.g., Brown Leather Wallet or MacBook Pro">
+      <!-- Search + Recent Lost & Found Items -->
+      <section class="section-block" aria-labelledby="heading-recent">
+        <div class="panel-header browse-header">
+          <div>
+            <h2 id="heading-recent">Recent Lost &amp; Found Items</h2>
+            <p>Sensitive identifying details and contact info are hidden from public listings.</p>
           </div>
-
-          <div class="form-field">
-            <label for="claim-name">Your Name <span class="required">*</span></label>
-            <input id="claim-name" name="claimantName" type="text" required minlength="2" maxlength="80"
-                   placeholder="Alex Rivera">
+          <div class="filter-bar">
+            <label for="filter-type" class="sr-only">Filter by type</label>
+            <select id="filter-type">
+              <option value="">All Items</option>
+              <option value="found">Found Only</option>
+              <option value="lost">Lost Only</option>
+            </select>
+            <label for="filter-search" class="sr-only">Search items</label>
+            <input id="filter-search" type="search" placeholder="Search items (typos okay)...">
           </div>
-
-          <div class="form-field full-span">
-            <div id="claim-mcq-container" class="stack-list"></div>
-          </div>
-
-          <div class="form-field full-span">
-            <label for="claim-email">Your Email (for pickup code)</label>
-            <input id="claim-email" name="claimantEmail" type="email" maxlength="120" placeholder="alex@example.edu">
-          </div>
-
-          <div id="claim-feedback" class="full-span" hidden></div>
-
-          <div class="form-actions full-span">
-            <button type="submit" class="btn btn-ink">VERIFY &amp; CONTINUE</button>
-          </div>
-        </form>
+        </div>
+        <div id="items-grid" class="items-grid"></div>
       </section>
     </section>
 
-    <!-- PANEL 2: REPORT ITEM -->
-    <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" class="panel" hidden>
+    <!-- PANEL 2: REPORT LOST ITEM -->
+    <section id="panel-lost" role="tabpanel" aria-labelledby="tab-lost" class="panel" hidden>
       <div class="panel-header">
-        <h2>Report a Lost or Found Item</h2>
-        <p>Location is optional — leave it blank if you aren't sure where it happened.</p>
+        <h2>Report Lost Item</h2>
+        <p>Tell us what you lost. Optional fields can be left blank if you are unsure.</p>
       </div>
 
-      <form id="report-form" class="card form-grid" novalidate>
-        <fieldset class="form-fieldset full-span">
-          <legend>What happened? <span class="required">*</span></legend>
-          <div class="radio-row">
-            <label class="radio-pill">
-              <input type="radio" name="type" value="lost" checked>
-              <span>I Lost an Item</span>
-            </label>
-            <label class="radio-pill">
-              <input type="radio" name="type" value="found">
-              <span>I Found an Item</span>
-            </label>
-          </div>
-        </fieldset>
-
+      <form id="lost-form" class="card form-grid" novalidate>
         <div class="form-field">
-          <label for="item-title">Item Name <span class="required">*</span></label>
-          <input id="item-title" name="title" type="text" required minlength="3" maxlength="120"
-                 placeholder="e.g., Black Sony WH-1000XM5 Headphones">
+          <label for="lost-title">Item Name <span class="required">*</span></label>
+          <input id="lost-title" name="title" type="text" required minlength="3" maxlength="120" placeholder="e.g., Black Leather Wallet">
         </div>
 
         <div class="form-field">
-          <label for="item-category">Category <span class="required">*</span></label>
-          <select id="item-category" name="category" required>
+          <label for="lost-category">Category <span class="required">*</span></label>
+          <select id="lost-category" name="category" required>
             <option value="electronics">Electronics</option>
-            <option value="wallet">Wallet</option>
+            <option value="wallet">Wallet / Purse</option>
             <option value="bags">Bags &amp; Backpacks</option>
             <option value="keys">Keys</option>
             <option value="documents">Documents &amp; IDs</option>
@@ -197,92 +155,255 @@
         </div>
 
         <div class="form-field">
-          <label for="item-color">Primary Color</label>
-          <input id="item-color" name="color" type="text" maxlength="50" placeholder="e.g., Black, Navy, Silver">
+          <label for="lost-location">Lost Location (Optional)</label>
+          <input id="lost-location" name="location" type="text" maxlength="200" placeholder="e.g., Central Library or leave blank">
         </div>
 
         <div class="form-field">
-          <label for="item-timestamp">Approximate Date &amp; Time <span class="required">*</span></label>
-          <input id="item-timestamp" name="timestamp" type="datetime-local" required>
-        </div>
-
-        <div class="form-field full-span">
-          <label for="item-location">Location (Optional)</label>
-          <input id="item-location" name="location" type="text" maxlength="200"
-                 placeholder="Leave blank if unsure — or enter e.g., Central Library, Cafeteria">
-        </div>
-
-        <div class="form-field full-span">
-          <label for="item-description">Description <span class="required">*</span></label>
-          <textarea id="item-description" name="description" rows="3" required minlength="10" maxlength="2000"
-                    placeholder="Share helpful details like brand, case, scratches, or what was inside..."></textarea>
-        </div>
-
-        <div id="secret-details-group" class="form-field full-span" hidden>
-          <label for="item-secret">Private Verification Detail (Found Items Only)</label>
-          <textarea id="item-secret" name="secretDetails" rows="2" maxlength="500"
-                    aria-describedby="secret-hint"
-                    placeholder="e.g., Sticker on the bottom, lockscreen photo, or item inside a pocket..."></textarea>
-          <small id="secret-hint" class="field-hint">Kept private and never shown publicly. Used only when an owner claims this item.</small>
-        </div>
-
-        <div class="form-field full-span">
-          <label for="item-image">Photo (Optional — PNG, JPEG, WEBP, GIF up to 2 MB)</label>
-          <input id="item-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-          <div id="image-preview-wrap" class="image-preview" hidden>
-            <img id="image-preview" alt="Uploaded item preview">
-            <button id="clear-image-btn" type="button" class="btn btn-white btn-sm">Remove Photo</button>
-          </div>
+          <label for="lost-timestamp">Lost Date &amp; Approximate Time</label>
+          <input id="lost-timestamp" name="timestamp" type="datetime-local">
         </div>
 
         <div class="form-field">
-          <label for="contact-name">Your Name <span class="required">*</span></label>
-          <input id="contact-name" name="contactName" type="text" required minlength="2" maxlength="80" placeholder="Alex Rivera">
+          <label for="lost-color">Primary Color (Optional)</label>
+          <input id="lost-color" name="color" type="text" maxlength="50" placeholder="e.g., Black, Navy">
         </div>
 
         <div class="form-field">
-          <label for="contact-email">Email for Alerts <span class="required">*</span></label>
-          <input id="contact-email" name="contactEmail" type="email" required maxlength="120" placeholder="alex@example.edu">
+          <label for="lost-image">Item Photo (Optional — max 2 MB)</label>
+          <input id="lost-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
         </div>
 
-        <div id="form-error" class="form-error full-span" role="alert" hidden></div>
+        <div class="form-field full-span">
+          <label for="lost-description">Additional Description <span class="required">*</span></label>
+          <textarea id="lost-description" name="description" rows="3" required minlength="10" maxlength="2000"
+                    placeholder="Brand, distinctive marks, case, or what was inside..."></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="lost-name">Your Name <span class="required">*</span></label>
+          <input id="lost-name" name="contactName" type="text" required minlength="2" maxlength="80" placeholder="Aarav Sharma">
+        </div>
+
+        <div class="form-field">
+          <label for="lost-email">Your Email <span class="required">*</span></label>
+          <input id="lost-email" name="contactEmail" type="email" required maxlength="120" placeholder="aarav@example.edu">
+        </div>
+
+        <div id="lost-error" class="form-error full-span" role="alert" hidden></div>
 
         <div class="form-actions full-span">
-          <button id="submit-report-btn" type="submit" class="btn btn-ink">
-            SUBMIT REPORT
-          </button>
+          <button id="lost-submit-btn" type="submit" class="btn btn-ink">Find My Item</button>
         </div>
       </form>
     </section>
 
-    <!-- PANEL 3: ACTIVITY & CLAIMS -->
-    <section id="panel-agents" role="tabpanel" aria-labelledby="tab-agents" class="panel" hidden>
+    <!-- PANEL 3: REPORT FOUND ITEM -->
+    <section id="panel-found" role="tabpanel" aria-labelledby="tab-found" class="panel" hidden>
       <div class="panel-header">
-        <h2>Claims &amp; Pickup</h2>
-        <p>Verified claims, pickup schedules, and case activity.</p>
+        <h2>Report Found Item</h2>
+        <p>Thank you for helping return a lost item. Add a private detail so we can verify the real owner.</p>
       </div>
-      <div id="claims-list" class="stack-list" style="margin-bottom: 2rem;"></div>
 
-      <div class="two-col">
-        <div>
-          <div class="panel-header">
-            <h2>Notifications</h2>
-          </div>
-          <div id="notifications-list" class="stack-list"></div>
+      <form id="found-form" class="card form-grid" novalidate>
+        <div class="form-field">
+          <label for="found-title">Item Name <span class="required">*</span></label>
+          <input id="found-title" name="title" type="text" required minlength="3" maxlength="120" placeholder="e.g., Apple Laptop in Blue Sleeve">
         </div>
-        <div>
-          <div class="panel-header">
-            <h2>Case Activity</h2>
-          </div>
-          <div id="agent-logs-list" class="stack-list"></div>
+
+        <div class="form-field">
+          <label for="found-category">Category <span class="required">*</span></label>
+          <select id="found-category" name="category" required>
+            <option value="electronics">Electronics</option>
+            <option value="wallet">Wallet / Purse</option>
+            <option value="bags">Bags &amp; Backpacks</option>
+            <option value="keys">Keys</option>
+            <option value="documents">Documents &amp; IDs</option>
+            <option value="accessories">Accessories</option>
+            <option value="clothing">Clothing</option>
+            <option value="other">Other</option>
+          </select>
         </div>
+
+        <div class="form-field">
+          <label for="found-location">Found Location (Optional)</label>
+          <input id="found-location" name="location" type="text" maxlength="200" placeholder="e.g., Engineering Quad or leave blank">
+        </div>
+
+        <div class="form-field">
+          <label for="found-timestamp">Found Date &amp; Approximate Time</label>
+          <input id="found-timestamp" name="timestamp" type="datetime-local">
+        </div>
+
+        <div class="form-field">
+          <label for="found-color">Primary Color (Optional)</label>
+          <input id="found-color" name="color" type="text" maxlength="50" placeholder="e.g., Blue, Brown">
+        </div>
+
+        <div class="form-field">
+          <label for="found-image">Item Photo (Optional — max 2 MB)</label>
+          <input id="found-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+        </div>
+
+        <div class="form-field full-span">
+          <label for="found-description">Additional Description <span class="required">*</span></label>
+          <textarea id="found-description" name="description" rows="3" required minlength="10" maxlength="2000"
+                    placeholder="General appearance and where it was handed in..."></textarea>
+        </div>
+
+        <div class="form-field full-span">
+          <label for="found-secret">Private Characteristic for Ownership Verification (Optional — Kept Hidden)</label>
+          <textarea id="found-secret" name="secretDetails" rows="2" maxlength="500"
+                    placeholder="e.g., Sticker on bottom-right corner, ID card inside, scratch on back..."></textarea>
+          <small class="field-hint">Never shown publicly. Used to generate private questions for claimants.</small>
+        </div>
+
+        <div class="form-field">
+          <label for="found-name">Your Name <span class="required">*</span></label>
+          <input id="found-name" name="contactName" type="text" required minlength="2" maxlength="80" placeholder="Kiran Verma">
+        </div>
+
+        <div class="form-field">
+          <label for="found-email">Your Email <span class="required">*</span></label>
+          <input id="found-email" name="contactEmail" type="email" required maxlength="120" placeholder="kiran@example.edu">
+        </div>
+
+        <div id="found-error" class="form-error full-span" role="alert" hidden></div>
+
+        <div class="form-actions full-span">
+          <button id="found-submit-btn" type="submit" class="btn btn-sage">Submit Found Item</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PANEL 4: USER DASHBOARD -->
+    <section id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" class="panel" hidden>
+      <div class="panel-header browse-header">
+        <div>
+          <h2>User Dashboard</h2>
+          <p>Track your reports, potential matches, ownership verifications, notifications, and resolved items.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="dash-email-filter" class="sr-only">Filter dashboard by email</label>
+          <select id="dash-email-filter">
+            <option value="">All Users (Demo View)</option>
+            <option value="aarav@example.edu">aarav@example.edu (Lost Owner)</option>
+            <option value="security@example.edu">security@example.edu (Finder)</option>
+            <option value="kiran@example.edu">kiran@example.edu (Finder)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="card">
+          <h3>My Lost Items</h3>
+          <div id="dash-lost-list" class="stack-list"></div>
+        </section>
+
+        <section class="card">
+          <h3>My Found Items</h3>
+          <div id="dash-found-list" class="stack-list"></div>
+        </section>
+
+        <section class="card full-span">
+          <h3>Potential Matches</h3>
+          <div id="dash-matches-list" class="stack-list"></div>
+        </section>
+
+        <section class="card full-span">
+          <h3>Claims &amp; Ownership Verification</h3>
+          <div id="dash-claims-list" class="stack-list"></div>
+        </section>
+
+        <section class="card">
+          <h3>Notifications</h3>
+          <div id="dash-notifs-list" class="stack-list"></div>
+        </section>
+
+        <section class="card">
+          <h3>Resolved Items</h3>
+          <div id="dash-resolved-list" class="stack-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- PANEL 5: ADMIN DASHBOARD -->
+    <section id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" class="panel" hidden>
+      <div class="panel-header">
+        <h2>Admin Dashboard</h2>
+        <p>Review all reports, resolve suspicious claims or disputes, remove inappropriate items, and manage users.</p>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="card full-span">
+          <h3>Suspicious Claims &amp; Disputes</h3>
+          <div id="admin-claims-list" class="stack-list"></div>
+        </section>
+
+        <section class="card full-span">
+          <h3>All Reports</h3>
+          <div id="admin-items-list" class="stack-list"></div>
+        </section>
+
+        <section class="card full-span">
+          <h3>Users</h3>
+          <div id="admin-users-list" class="stack-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- OWNERSHIP VERIFICATION MODAL / DRAWER -->
+    <section id="verify-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="verify-modal-title" hidden>
+      <div class="card modal-card">
+        <div class="claim-header">
+          <div>
+            <span class="tag tag-periwinkle">OWNERSHIP VERIFICATION</span>
+            <h2 id="verify-modal-title">Verify Ownership</h2>
+            <p id="verify-modal-subtitle" class="field-hint"></p>
+          </div>
+          <button type="button" id="close-verify-modal" class="btn btn-white btn-sm">CLOSE</button>
+        </div>
+
+        <div id="verify-match-breakdown" class="sub-box" hidden></div>
+
+        <form id="claim-form" class="form-grid" novalidate>
+          <div class="form-field">
+            <label for="claim-item-name">Item Name <span class="required">*</span></label>
+            <input id="claim-item-name" name="itemName" type="text" required minlength="2" maxlength="120" placeholder="Confirm item name">
+          </div>
+
+          <div class="form-field">
+            <label for="claim-name">Your Name <span class="required">*</span></label>
+            <input id="claim-name" name="claimantName" type="text" required minlength="2" maxlength="80" placeholder="Your full name">
+          </div>
+
+          <div class="form-field full-span">
+            <div id="claim-mcq-container" class="stack-list"></div>
+          </div>
+
+          <div class="form-field">
+            <label for="claim-email">Your Email <span class="required">*</span></label>
+            <input id="claim-email" name="claimantEmail" type="email" required maxlength="120" placeholder="you@example.edu">
+          </div>
+
+          <div class="form-field">
+            <label for="claim-note">Additional Proof Note (Optional)</label>
+            <input id="claim-note" name="claimantNote" type="text" maxlength="400" placeholder="Any extra detail for the finder">
+          </div>
+
+          <div id="claim-feedback" class="full-span" hidden></div>
+
+          <div class="form-actions full-span">
+            <button id="claim-submit-btn" type="submit" class="btn btn-ink">Submit Claim for Finder Confirmation</button>
+          </div>
+        </form>
       </div>
     </section>
   </main>
 
   <footer class="site-footer" role="contentinfo">
     <div class="container">
-      <p>FINDER. &middot; Intelligent Lost &amp; Found Recovery Powered by Google Gemini</p>
+      <p>FINDER. &middot; Report Lost &rarr; AI Finds Potential Match &rarr; Verify Ownership &rarr; Return Item</p>
     </div>
   </footer>
 

@@ -41,5 +41,12 @@ export const config = {
   geminiModel: (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
   maxUploadBytes: 2 * 1024 * 1024, // 2 MB max image upload
   maxJsonBodyBytes: 3 * 1024 * 1024, // 3 MB max request body
-  matchThreshold: 0.42
+  matchThreshold: 0.4,
+  matchWeights: {
+    image: 0.2,
+    description: 0.35,
+    category: 0.15,
+    location: 0.15,
+    time: 0.15
+  }
 };

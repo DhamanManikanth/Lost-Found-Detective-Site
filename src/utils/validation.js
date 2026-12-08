@@ -191,6 +191,7 @@ export function validateClaimInput(body) {
   if (claimantEmail && !isValidEmail(claimantEmail)) {
     errors.push('Please provide a valid email address.');
   }
+  const claimantNote = sanitizeText(body.claimantNote, 400);
 
   if (errors.length > 0) {
     return { valid: false, errors };
@@ -204,9 +205,25 @@ export function validateClaimInput(body) {
       itemName,
       selectedAnswers,
       claimantName,
-      claimantEmail: claimantEmail || 'owner@example.edu'
+      claimantEmail: claimantEmail || 'owner@example.edu',
+      claimantNote
     }
   };
+}
+
+/**
+ * Validates finder/admin review decision on a claim.
+ */
+export function validateClaimReview(body) {
+  if (!body || typeof body !== 'object') {
+    return { valid: false, errors: ['Request body must be a JSON object.'] };
+  }
+  const decision = sanitizeText(body.decision, 30).toLowerCase();
+  if (!['approve', 'reject', 'manual_review'].includes(decision)) {
+    return { valid: false, errors: ['Decision must be approve, reject, or manual_review.'] };
+  }
+  const notes = sanitizeText(body.notes, 300);
+  return { valid: true, errors: [], data: { decision, notes } };
 }
 
 /**
