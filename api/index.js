@@ -1,4 +1,4 @@
-import { createRequestHandler } from '../src/app.js';
+import { createRequestHandler } from '../src/router.js';
 
 const handler = createRequestHandler();
 

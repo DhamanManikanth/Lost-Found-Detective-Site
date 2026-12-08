@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { createApp } from './app.js';
+import { createApp } from './router.js';
 
 const server = createApp();
 

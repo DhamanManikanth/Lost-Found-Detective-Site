@@ -2,7 +2,6 @@
   "name": "lost-and-found-detective",
   "version": "1.0.0",
   "description": "AI-powered Lost & Found Detective platform using Google Gemini multimodal AI, spatial-temporal matching, ownership verification, and an autonomous agentic recovery workflow.",
-  "main": "src/server.js",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",

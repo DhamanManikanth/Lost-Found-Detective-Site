@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/router.js';
 import { LostFoundStore } from '../src/db/store.js';
 
 describe('AI Lost & Found Platform End-to-End API', () => {
