@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ROOT_DIR } from '../config.js';
 import { fuzzySearchMatch } from '../utils/fuzzy.js';
@@ -187,11 +188,15 @@ export class LostFoundStore {
 
   save() {
     if (!this.persistPath) return;
-    const dir = path.dirname(this.persistPath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    try {
+      const dir = path.dirname(this.persistPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(this.persistPath, JSON.stringify(this.data, null, 2), 'utf8');
+    } catch {
+      // Fall back gracefully to in-memory if filesystem is read-only
     }
-    fs.writeFileSync(this.persistPath, JSON.stringify(this.data, null, 2), 'utf8');
   }
 
   reset() {
@@ -374,6 +379,10 @@ export class LostFoundStore {
   }
 }
 
+const defaultPersistPath = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'finder-runtime-db.json')
+  : path.join(ROOT_DIR, 'data', 'runtime-db.json');
+
 export const defaultStore = new LostFoundStore({
-  persistPath: path.join(ROOT_DIR, 'data', 'runtime-db.json')
+  persistPath: defaultPersistPath
 });

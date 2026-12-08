@@ -49,6 +49,16 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req, maxBytes) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return Promise.resolve(req.body);
+  }
+  if (typeof req.body === 'string') {
+    try {
+      return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+    } catch {
+      return Promise.reject(Object.assign(new Error('Invalid JSON body'), { statusCode: 400 }));
+    }
+  }
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks = [];
@@ -118,10 +128,10 @@ function serveStaticFile(res, reqPath) {
 }
 
 /**
- * Creates the HTTP server with injected store.
+ * Creates the request handler compatible with both Node http.createServer and Vercel serverless functions.
  */
-export function createApp(store = defaultStore) {
-  return http.createServer(async (req, res) => {
+export function createRequestHandler(store = defaultStore) {
+  return async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
     const method = (req.method || 'GET').toUpperCase();
@@ -398,5 +408,12 @@ export function createApp(store = defaultStore) {
       const status = err?.statusCode || 500;
       return sendJson(res, status, { error: err?.message || 'Internal server error' });
     }
-  });
+  };
+}
+
+/**
+ * Creates the HTTP server with injected store.
+ */
+export function createApp(store = defaultStore) {
+  return http.createServer(createRequestHandler(store));
 }
