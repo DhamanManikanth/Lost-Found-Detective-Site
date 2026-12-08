@@ -122,9 +122,10 @@ function serveStaticFile(res, reqPath) {
 
   const ext = path.extname(fullPath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const fileBuffer = fs.readFileSync(fullPath);
   setSecurityHeaders(res);
   res.writeHead(200, { 'Content-Type': contentType });
-  fs.createReadStream(fullPath).pipe(res);
+  res.end(fileBuffer);
 }
 
 /**
@@ -132,7 +133,8 @@ function serveStaticFile(res, reqPath) {
  */
 export function createRequestHandler(store = defaultStore) {
   return async (req, res) => {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const host = req.headers?.host || 'localhost';
+    const url = new URL(req.url || '/', `http://${host}`);
     const pathname = url.pathname;
     const method = (req.method || 'GET').toUpperCase();
 
