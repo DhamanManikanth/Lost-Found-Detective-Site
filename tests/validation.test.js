@@ -15,27 +15,23 @@ describe('Validation & Security Helpers', () => {
     assert.equal(sanitizeText('abcdefghij', 5), 'abcde');
   });
 
-  it('rejects invalid item payloads and accepts valid ones', () => {
+  it('allows optional location and validates required fields', () => {
     const bad = validateItemInput({ type: 'invalid', title: 'ab' });
     assert.equal(bad.valid, false);
     assert.ok(bad.errors.length >= 3);
 
-    const good = validateItemInput({
-      type: 'found',
+    const withoutLocation = validateItemInput({
+      type: 'lost',
       title: 'Blue Hydroflask Bottle',
-      description: 'Found a dented blue Hydroflask near the gym entrance.',
+      description: 'Lost my dented blue Hydroflask somewhere on campus today.',
       category: 'accessories',
       color: 'blue',
-      location: 'Campus Recreation Center',
-      latitude: 37.428,
-      longitude: -122.17,
+      location: '',
       contactName: 'Sam Lee',
-      contactEmail: 'sam@example.edu',
-      secretDetails: 'National park sticker on bottom'
+      contactEmail: 'sam@example.edu'
     });
-    assert.equal(good.valid, true);
-    assert.equal(good.data.type, 'found');
-    assert.equal(good.data.latitude, 37.428);
+    assert.equal(withoutLocation.valid, true);
+    assert.equal(withoutLocation.data.location, '');
   });
 
   it('rejects disallowed image MIME types and oversized images', () => {
@@ -54,7 +50,7 @@ describe('Validation & Security Helpers', () => {
     assert.equal(validateRecoverySchedule({ handoffLocation: 'a', scheduledTime: 'bad' }).valid, false);
     assert.equal(
       validateRecoverySchedule({
-        handoffLocation: 'Central Library Desk',
+        handoffLocation: 'Main Reception Desk',
         scheduledTime: new Date(Date.now() + 3600000).toISOString()
       }).valid,
       true

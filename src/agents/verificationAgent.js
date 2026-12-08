@@ -14,9 +14,9 @@ export async function prepareVerificationQuestions({ store, match, lostItem, fou
   });
 
   store.addAgentLog({
-    agent: 'Verification Agent',
-    action: `Generated ${generated.questions.length} ownership questions for ${match.id}`,
-    detail: `Provider=${generated.provider}. Questions tailored to ${foundItem.category} attributes.`
+    agent: 'Ownership Check',
+    action: `Prepared ${generated.questions.length} verification questions`,
+    detail: `Tailored to the found ${foundItem.category} without exposing private details.`
   });
 
   return updated;
@@ -49,9 +49,9 @@ export async function verifyOwnershipAnswers({ store, match, answers }) {
   });
 
   store.addAgentLog({
-    agent: 'Verification Agent',
-    action: `Evaluated ownership for ${match.id}: ${nextStatus.toUpperCase()}`,
-    detail: `Confidence=${Math.round(evaluation.confidence * 100)}% (${evaluation.provider}). ${evaluation.feedback}`
+    agent: 'Ownership Check',
+    action: evaluation.verified ? 'Ownership confirmed' : 'Additional details requested',
+    detail: evaluation.feedback
   });
 
   return { match: updatedMatch, lostItem, foundItem, evaluation };

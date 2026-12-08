@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { LostFoundStore } from '../src/db/store.js';
 
-describe('Lost & Found Detective End-to-End API', () => {
+describe('Lost & Found Platform End-to-End API', () => {
   let server;
   let baseUrl;
   let store;
@@ -20,12 +20,12 @@ describe('Lost & Found Detective End-to-End API', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('serves health check with Google Services metadata', async () => {
+  it('serves health check with Google Gemini metadata', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.status, 'ok');
-    assert.equal(body.googleServices.mapsIntegration, 'enabled');
+    assert.ok('geminiConfigured' in body.googleServices);
   });
 
   it('redacts secretDetails from public GET /api/items', async () => {
@@ -39,20 +39,17 @@ describe('Lost & Found Detective End-to-End API', () => {
     }
   });
 
-  it('runs autonomous match -> verify -> schedule -> recover workflow', async () => {
-    // 1. Report a found wallet matching seeded lost wallet (item-lost-2)
+  it('runs autonomous match -> verify -> schedule -> recover workflow with optional location', async () => {
     const createRes = await fetch(`${baseUrl}/api/items`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'found',
-        title: 'Brown Leather Wallet Found Near Engineering Quad',
-        description: 'Found a worn brown leather bifold wallet by the Engineering Quad coffee kiosk.',
+        title: 'Brown Leather Bifold Wallet',
+        description: 'Found a worn brown leather bifold wallet with student ID and transit pass.',
         category: 'wallet',
         color: 'brown',
-        location: 'Engineering Quad Coffee Kiosk',
-        latitude: 37.4293,
-        longitude: -122.173,
+        location: '',
         timestamp: new Date().toISOString(),
         contactName: 'Kiran Verma',
         contactEmail: 'kiran@example.edu',
@@ -68,18 +65,16 @@ describe('Lost & Found Detective End-to-End API', () => {
     assert.equal(match.status, 'verifying');
     assert.equal(match.questions.length, 3);
 
-    // 2. Scheduling before verification must be rejected (409)
     const prematureSchedule = await fetch(`${baseUrl}/api/matches/${match.id}/schedule`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        handoffLocation: 'Engineering Desk',
+        handoffLocation: 'Main Reception',
         scheduledTime: new Date(Date.now() + 3600000).toISOString()
       })
     });
     assert.equal(prematureSchedule.status, 409);
 
-    // 3. Submit accurate ownership verification answers
     const verifyRes = await fetch(`${baseUrl}/api/matches/${match.id}/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -95,12 +90,11 @@ describe('Lost & Found Detective End-to-End API', () => {
     const verifiedBody = await verifyRes.json();
     assert.equal(verifiedBody.match.status, 'verified');
 
-    // 4. Schedule recovery handoff
     const schedRes = await fetch(`${baseUrl}/api/matches/${match.id}/schedule`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        handoffLocation: 'Central Campus Lost & Found Office',
+        handoffLocation: 'Main Reception / Lost & Found Desk',
         scheduledTime: new Date(Date.now() + 7200000).toISOString()
       })
     });
@@ -108,9 +102,7 @@ describe('Lost & Found Detective End-to-End API', () => {
     const schedBody = await schedRes.json();
     assert.equal(schedBody.match.status, 'handoff_scheduled');
     assert.match(schedBody.match.recovery.pickupCode, /^REC-[A-F0-9]{6}$/);
-    assert.ok(schedBody.match.recovery.mapsUrl.includes('google.com/maps'));
 
-    // 5. Complete recovery
     const recRes = await fetch(`${baseUrl}/api/matches/${match.id}/recover`, { method: 'POST' });
     assert.equal(recRes.status, 200);
     const recBody = await recRes.json();

@@ -102,28 +102,6 @@ export function validateItemInput(body, maxImageBytes = 2 * 1024 * 1024) {
 
   const color = sanitizeText(body.color, 50);
   const location = sanitizeText(body.location, 200);
-  if (location.length < 2) {
-    errors.push('Location must be at least 2 characters.');
-  }
-
-  let latitude = null;
-  let longitude = null;
-  if (body.latitude !== undefined && body.latitude !== null && body.latitude !== '') {
-    const lat = Number(body.latitude);
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
-      errors.push('Latitude must be a number between -90 and 90.');
-    } else {
-      latitude = Number(lat.toFixed(6));
-    }
-  }
-  if (body.longitude !== undefined && body.longitude !== null && body.longitude !== '') {
-    const lng = Number(body.longitude);
-    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
-      errors.push('Longitude must be a number between -180 and 180.');
-    } else {
-      longitude = Number(lng.toFixed(6));
-    }
-  }
 
   let timestamp = sanitizeText(body.timestamp, 40);
   if (!timestamp) {
@@ -167,8 +145,6 @@ export function validateItemInput(body, maxImageBytes = 2 * 1024 * 1024) {
       category,
       color,
       location,
-      latitude,
-      longitude,
       timestamp,
       contactName,
       contactEmail,

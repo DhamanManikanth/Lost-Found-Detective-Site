@@ -2,42 +2,13 @@ import { config } from '../config.js';
 import { extractKeywords, scoreSemanticMatchWithAI } from '../services/geminiService.js';
 
 /**
- * Computes Haversine distance in kilometers between two coordinates.
- */
-export function haversineKm(lat1, lon1, lat2, lon2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-/**
- * Computes spatial similarity (0..1) using coordinates or location text overlap.
+ * Computes spatial similarity (0..1) using optional location text overlap.
+ * Returns neutral 0.5 when either item has no location specified.
  */
 export function computeSpatialScore(lostItem, foundItem) {
-  if (
-    typeof lostItem.latitude === 'number' &&
-    typeof lostItem.longitude === 'number' &&
-    typeof foundItem.latitude === 'number' &&
-    typeof foundItem.longitude === 'number'
-  ) {
-    const km = haversineKm(
-      lostItem.latitude,
-      lostItem.longitude,
-      foundItem.latitude,
-      foundItem.longitude
-    );
-    // 0 km -> 1.0, 5 km -> ~0.37, 15+ km -> ~0.05
-    return Number(Math.exp(-km / 5).toFixed(2));
-  }
-
-  const locA = new Set(extractKeywords(lostItem.location));
-  const locB = new Set(extractKeywords(foundItem.location));
-  if (locA.size === 0 || locB.size === 0) return 0.35;
+  const locA = new Set(extractKeywords(lostItem.location || ''));
+  const locB = new Set(extractKeywords(foundItem.location || ''));
+  if (locA.size === 0 || locB.size === 0) return 0.5;
 
   let overlap = 0;
   for (const token of locA) {
@@ -131,7 +102,10 @@ export async function evaluatePair(lostItem, foundItem) {
   const heuristicSemantic = computeHeuristicSemanticScore(lostItem, foundItem);
 
   let semantic = heuristicSemantic;
-  let reasoning = `Multi-factor match: category/color=${Math.round(attribute * 100)}%, spatial=${Math.round(spatial * 100)}%, temporal=${Math.round(temporal * 100)}%.`;
+  const hasLocation = Boolean(lostItem.location && foundItem.location);
+  let reasoning = hasLocation
+    ? `Strong match across item description, ${lostItem.category} category, and ${foundItem.location}.`
+    : `Strong match across item description, ${lostItem.category} category, and timeline.`;
 
   // Only invoke Gemini API if basic signals show non-zero plausibility (efficiency!)
   if (attribute >= 0.3 || heuristicSemantic >= 0.2 || spatial >= 0.5) {
@@ -142,9 +116,10 @@ export async function evaluatePair(lostItem, foundItem) {
     }
   }
 
-  const totalScore = Number(
-    (semantic * 0.5 + spatial * 0.25 + temporal * 0.15 + attribute * 0.1).toFixed(2)
-  );
+  // If location is omitted on either report, rely more on description/visuals and timing
+  const totalScore = hasLocation
+    ? Number((semantic * 0.5 + spatial * 0.25 + temporal * 0.15 + attribute * 0.1).toFixed(2))
+    : Number((semantic * 0.65 + temporal * 0.2 + attribute * 0.15).toFixed(2));
 
   return {
     score: totalScore,
@@ -193,9 +168,9 @@ export async function runMatcherAgent({ store, newItem }) {
       store.updateItem(foundItem.id, { status: 'matched' });
 
       store.addAgentLog({
-        agent: 'Matcher Agent',
-        action: `Identified match ${match.id} (${Math.round(match.score * 100)}%)`,
-        detail: `${lostItem.id} <-> ${foundItem.id}: ${evaluation.reasoning}`
+        agent: 'Smart Matcher',
+        action: `Found a ${Math.round(match.score * 100)}% match for "${newItem.title}"`,
+        detail: evaluation.reasoning
       });
 
       createdMatches.push({ match, lostItem, foundItem });
@@ -204,9 +179,9 @@ export async function runMatcherAgent({ store, newItem }) {
 
   if (createdMatches.length === 0) {
     store.addAgentLog({
-      agent: 'Matcher Agent',
-      action: `Scanned ${candidates.length} ${oppositeType} item(s) for ${newItem.id}`,
-      detail: 'No candidates exceeded confidence threshold yet; item remains open for future matches.'
+      agent: 'Smart Matcher',
+      action: `Checked ${candidates.length} ${oppositeType} report(s) for "${newItem.title}"`,
+      detail: 'No close match yet — we will alert you automatically if a match is reported.'
     });
   }
 

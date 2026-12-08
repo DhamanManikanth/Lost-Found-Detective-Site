@@ -57,7 +57,7 @@ async function api(url, options = {}) {
   const data = await res.json();
   if (!res.ok) {
     const detail = Array.isArray(data.details) ? data.details.join(' ') : data.error;
-    throw new Error(detail || 'Request failed');
+    throw new Error(detail || 'Something went wrong. Please try again.');
   }
   return data;
 }
@@ -87,9 +87,8 @@ function renderHeaderAndStats() {
   const pill = document.getElementById('ai-status-pill');
   const live = state.health?.googleServices?.geminiConfigured;
   pill.textContent = live
-    ? `Google Gemini Live (${state.health.googleServices.geminiModel})`
-    : 'Google Gemini Ready (Fallback Mode)';
-  pill.classList.toggle('live', Boolean(live));
+    ? `● AI-POWERED RECOVERY · ${state.health.googleServices.geminiModel.toUpperCase()} LIVE`
+    : '● AI-POWERED RECOVERY · GOOGLE GEMINI';
 
   const unread = state.notifications.filter((n) => !n.read).length;
   document.getElementById('stat-total').textContent = String(state.health.stats.totalItems);
@@ -112,18 +111,19 @@ function renderItems() {
   const filtered = state.items.filter((item) => {
     if (typeFilter && item.type !== typeFilter) return false;
     if (search) {
-      const hay = `${item.title} ${item.description} ${item.location} ${item.color} ${item.category}`.toLowerCase();
+      const hay = `${item.title} ${item.description} ${item.location || ''} ${item.color} ${item.category}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
   });
 
   if (filtered.length === 0) {
-    grid.appendChild(el('p', { className: 'card', textContent: 'No items match your current filter.' }));
+    grid.appendChild(el('p', { className: 'card', textContent: 'No reports match your search.' }));
     return;
   }
 
   for (const item of filtered) {
+    const locationLabel = item.location ? `Location: ${item.location}` : 'Location: Not specified';
     const card = el('article', { className: 'card item-card' }, [
       item.imageDataUrl
         ? el('img', { src: item.imageDataUrl, alt: `${item.title} photo`, className: 'item-thumb' })
@@ -135,14 +135,7 @@ function renderItems() {
       ]),
       el('h3', { textContent: item.title }),
       el('p', { textContent: item.description }),
-      el('p', { className: 'field-hint', textContent: `Location: ${item.location} · ${new Date(item.timestamp).toLocaleString()}` }),
-      el('a', {
-        href: item.mapsUrl,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        className: 'btn btn-ghost btn-sm',
-        textContent: 'Open in Google Maps'
-      })
+      el('p', { className: 'field-hint', textContent: `${locationLabel} · ${new Date(item.timestamp).toLocaleString()}` })
     ]);
     grid.appendChild(card);
   }
@@ -153,7 +146,12 @@ function renderMatches() {
   container.innerHTML = '';
 
   if (state.matches.length === 0) {
-    container.appendChild(el('p', { className: 'card', textContent: 'No matches detected yet. Report a lost or found item to trigger the Matcher Agent.' }));
+    container.appendChild(
+      el('p', {
+        className: 'card',
+        textContent: 'No matches yet. Submit a lost or found report and we will automatically compare it with open reports.'
+      })
+    );
     return;
   }
 
@@ -163,41 +161,35 @@ function renderMatches() {
 
     card.appendChild(
       el('div', { className: 'tag-row' }, [
-        el('span', { className: 'tag tag-found', textContent: `${pct}% Match Confidence` }),
+        el('span', { className: 'tag tag-found', textContent: `${pct}% Match` }),
         el('span', { className: 'tag tag-status', textContent: match.status.replace('_', ' ') })
       ])
     );
 
     card.appendChild(el('p', { textContent: match.reasoning }));
 
-    if (match.breakdown) {
-      card.appendChild(
-        el('div', { className: 'breakdown-list' }, [
-          el('span', { className: 'tag', textContent: `Semantic ${Math.round(match.breakdown.semantic * 100)}%` }),
-          el('span', { className: 'tag', textContent: `Spatial ${Math.round(match.breakdown.spatial * 100)}%` }),
-          el('span', { className: 'tag', textContent: `Temporal ${Math.round(match.breakdown.temporal * 100)}%` }),
-          el('span', { className: 'tag', textContent: `Attributes ${Math.round(match.breakdown.attribute * 100)}%` })
-        ])
-      );
-    }
-
     card.appendChild(
       el('div', { className: 'match-pair' }, [
         el('div', { className: 'sub-box' }, [
           el('strong', { textContent: `Lost: ${match.lostItem?.title || match.lostItemId}` }),
-          el('p', { className: 'field-hint', textContent: `${match.lostItem?.location || ''}` })
+          el('p', {
+            className: 'field-hint',
+            textContent: match.lostItem?.location || 'Location not specified'
+          })
         ]),
         el('div', { className: 'sub-box' }, [
           el('strong', { textContent: `Found: ${match.foundItem?.title || match.foundItemId}` }),
-          el('p', { className: 'field-hint', textContent: `${match.foundItem?.location || ''}` })
+          el('p', {
+            className: 'field-hint',
+            textContent: match.foundItem?.location || 'Location not specified'
+          })
         ])
       ])
     );
 
-    // Step A: Ownership Verification Form
     if (match.status === 'verifying' || match.status === 'needs_review') {
       const form = el('form', { className: 'sub-box stack-list' });
-      form.appendChild(el('h3', { textContent: 'Ownership Verification Challenge' }));
+      form.appendChild(el('h3', { textContent: 'Confirm Ownership' }));
       if (match.verificationResult?.feedback) {
         form.appendChild(el('p', { className: 'form-error', textContent: match.verificationResult.feedback }));
       }
@@ -221,7 +213,7 @@ function renderMatches() {
       });
 
       form.appendChild(
-        el('button', { type: 'submit', className: 'btn btn-primary', textContent: 'Verify Ownership' })
+        el('button', { type: 'submit', className: 'btn btn-ink', textContent: 'CONFIRM OWNERSHIP' })
       );
 
       form.addEventListener('submit', async (e) => {
@@ -232,20 +224,19 @@ function renderMatches() {
             method: 'POST',
             body: JSON.stringify({ answers })
           });
-          showToast('Verification Agent evaluated your answers.');
+          showToast('Ownership check updated.');
           await refreshAll();
         } catch (err) {
-          showToast(`Verification error: ${err.message}`);
+          showToast(err.message);
         }
       });
 
       card.appendChild(form);
     }
 
-    // Step B: Schedule Recovery Handoff
     if (match.status === 'verified') {
       const schedForm = el('form', { className: 'sub-box stack-list' });
-      schedForm.appendChild(el('h3', { textContent: 'Verified! Schedule Safe Recovery Handoff' }));
+      schedForm.appendChild(el('h3', { textContent: 'Ownership Confirmed — Arrange Return' }));
       if (match.verificationResult?.feedback) {
         schedForm.appendChild(el('p', { className: 'field-hint', textContent: match.verificationResult.feedback }));
       }
@@ -254,7 +245,7 @@ function renderMatches() {
         id: `${match.id}-loc`,
         type: 'text',
         required: 'true',
-        value: match.suggestedHandoffSpots?.[0]?.name || 'Central Campus Lost & Found Office'
+        value: match.suggestedHandoffSpots?.[0]?.name || 'Main Reception / Lost & Found Desk'
       });
       const defaultTime = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16);
       const timeInput = el('input', {
@@ -266,7 +257,7 @@ function renderMatches() {
 
       schedForm.appendChild(
         el('div', { className: 'form-field' }, [
-          el('label', { for: `${match.id}-loc`, textContent: 'Safe Public Handoff Spot' }),
+          el('label', { for: `${match.id}-loc`, textContent: 'Meeting Spot' }),
           locInput
         ])
       );
@@ -277,7 +268,7 @@ function renderMatches() {
         ])
       );
       schedForm.appendChild(
-        el('button', { type: 'submit', className: 'btn btn-success', textContent: 'Schedule Handoff & Generate Pickup Code' })
+        el('button', { type: 'submit', className: 'btn btn-sage', textContent: 'SCHEDULE HANDOFF' })
       );
 
       schedForm.addEventListener('submit', async (e) => {
@@ -290,42 +281,34 @@ function renderMatches() {
               scheduledTime: new Date(timeInput.value).toISOString()
             })
           });
-          showToast('Recovery handoff scheduled and pickup code issued!');
+          showToast('Handoff scheduled and pickup code ready.');
           await refreshAll();
         } catch (err) {
-          showToast(`Schedule error: ${err.message}`);
+          showToast(err.message);
         }
       });
 
       card.appendChild(schedForm);
     }
 
-    // Step C: Handoff Scheduled -> Confirm Pickup
     if (match.status === 'handoff_scheduled' && match.recovery) {
       const box = el('div', { className: 'sub-box stack-list' }, [
-        el('h3', { textContent: 'Recovery Handoff Scheduled' }),
+        el('h3', { textContent: 'Pickup Scheduled' }),
         el('p', {}, [
           'Pickup Code: ',
           el('span', { className: 'pickup-code', textContent: match.recovery.pickupCode })
         ]),
         el('p', {
-          textContent: `Spot: ${match.recovery.handoffLocation} · ${new Date(match.recovery.scheduledTime).toLocaleString()}`
+          textContent: `Meeting Spot: ${match.recovery.handoffLocation} · ${new Date(match.recovery.scheduledTime).toLocaleString()}`
         }),
-        el('div', { className: 'location-row' }, [
-          el('a', {
-            href: match.recovery.mapsUrl,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            className: 'btn btn-ghost btn-sm',
-            textContent: 'Directions in Google Maps'
-          }),
+        el('div', {}, [
           el('button', {
             type: 'button',
-            className: 'btn btn-success btn-sm',
-            textContent: 'Confirm Item Recovered',
+            className: 'btn btn-sage btn-sm',
+            textContent: 'MARK AS RETURNED',
             onClick: async () => {
               await api(`/api/matches/${encodeURIComponent(match.id)}/recover`, { method: 'POST' });
-              showToast('Item marked as RECOVERED!');
+              showToast('Item marked as returned.');
               await refreshAll();
             }
           })
@@ -337,7 +320,7 @@ function renderMatches() {
     if (match.status === 'recovered') {
       card.appendChild(
         el('div', { className: 'sub-box' }, [
-          el('strong', { textContent: `Recovered! Pickup Code ${match.recovery?.pickupCode || ''} completed.` })
+          el('strong', { textContent: `Returned to owner (${match.recovery?.pickupCode || 'Completed'}).` })
         ])
       );
     }
@@ -357,7 +340,7 @@ function renderAgentsAndNotifications() {
       notifsEl.appendChild(
         el('article', { className: 'card' }, [
           el('div', { className: 'tag-row' }, [
-            el('span', { className: 'tag tag-status', textContent: n.type }),
+            el('span', { className: 'tag tag-status', textContent: n.type.replace('_', ' ') }),
             el('span', { className: 'field-hint', textContent: n.recipientEmail })
           ]),
           el('h3', { textContent: n.title }),
@@ -365,8 +348,8 @@ function renderAgentsAndNotifications() {
           !n.read
             ? el('button', {
                 type: 'button',
-                className: 'btn btn-ghost btn-sm',
-                textContent: 'Mark Read',
+                className: 'btn btn-white btn-sm',
+                textContent: 'MARK READ',
                 onClick: async () => {
                   await api(`/api/notifications/${encodeURIComponent(n.id)}/read`, { method: 'POST' });
                   await refreshAll();
@@ -399,32 +382,33 @@ function setupEventListeners() {
     document.getElementById(`tab-${name}`).addEventListener('click', () => switchTab(name));
   }
 
+  document.getElementById('cta-report-btn').addEventListener('click', () => {
+    switchTab('report');
+    document.getElementById('item-title').focus();
+  });
+
+  document.getElementById('cta-matches-btn').addEventListener('click', () => {
+    switchTab('matches');
+  });
+
   document.getElementById('filter-type').addEventListener('change', renderItems);
   document.getElementById('filter-search').addEventListener('input', renderItems);
 
-  // Toggle secretDetails field for Found items
   document.querySelectorAll('input[name="type"]').forEach((radio) => {
     radio.addEventListener('change', (e) => {
       document.getElementById('secret-details-group').hidden = e.target.value !== 'found';
     });
   });
 
-  // Default timestamp to current local time
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   document.getElementById('item-timestamp').value = now.toISOString().slice(0, 16);
-
-  document.getElementById('preset-loc-btn').addEventListener('click', () => {
-    document.getElementById('item-location').value = 'Central Library, 2nd Floor';
-    document.getElementById('item-lat').value = '37.4275';
-    document.getElementById('item-lng').value = '-122.1697';
-  });
 
   document.getElementById('item-image').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-      showToast('Image must be under 2 MB.');
+      showToast('Please choose an image smaller than 2 MB.');
       e.target.value = '';
       return;
     }
@@ -456,8 +440,6 @@ function setupEventListeners() {
       category: form.category.value,
       color: form.color.value,
       location: form.location.value,
-      latitude: form.latitude.value ? Number(form.latitude.value) : null,
-      longitude: form.longitude.value ? Number(form.longitude.value) : null,
       timestamp: new Date(form.timestamp.value).toISOString(),
       description: form.description.value,
       secretDetails: type === 'found' ? form.secretDetails.value : '',
@@ -478,10 +460,10 @@ function setupEventListeners() {
       await refreshAll();
 
       if (result.matchesCreated.length > 0) {
-        showToast(`AI Detective found ${result.matchesCreated.length} potential match(es)!`);
+        showToast(`We found ${result.matchesCreated.length} potential match(es) for your report.`);
         switchTab('matches');
       } else {
-        showToast('Item reported & analyzed by Vision Agent. Monitoring for matches.');
+        showToast('Report submitted. We will notify you as soon as a match appears.');
         switchTab('browse');
       }
     } catch (err) {
@@ -493,11 +475,11 @@ function setupEventListeners() {
   document.getElementById('reset-demo-btn').addEventListener('click', async () => {
     await api('/api/demo/reset', { method: 'POST' });
     await refreshAll();
-    showToast('Demo dataset reset.');
+    showToast('Demo data reset.');
   });
 }
 
 setupEventListeners();
 refreshAll().catch((err) => {
-  showToast(`Failed to load platform: ${err.message}`);
+  showToast(`Unable to load platform: ${err.message}`);
 });

@@ -22,9 +22,9 @@ export async function runIntakeAgent({ store, input }) {
 
   store.addItem(item);
   store.addAgentLog({
-    agent: 'Vision & Intake Agent',
-    action: `Ingested ${item.type.toUpperCase()} item "${item.title}"`,
-    detail: `Provider=${aiAnalysis.provider}, category=${aiAnalysis.detectedCategory}, colors=[${aiAnalysis.colors.join(', ')}]`
+    agent: 'Visual Review',
+    action: `Reviewed ${item.type} report: "${item.title}"`,
+    detail: `Identified as ${aiAnalysis.detectedCategory}${aiAnalysis.colors.length ? ` (${aiAnalysis.colors.join(', ')})` : ''}.`
   });
 
   return item;

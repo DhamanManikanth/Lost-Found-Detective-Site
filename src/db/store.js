@@ -151,23 +151,23 @@ function createInitialSeed() {
   const agentLogs = [
     {
       id: 'log-seed-1',
-      agent: 'Vision & Intake Agent',
-      action: 'Analyzed found item "Apple Laptop in Dark Blue Padded Case"',
-      detail: 'Extracted category=electronics, colors=[blue, gray], location=Central Library Level 2',
+      agent: 'Visual Review',
+      action: 'Reviewed found report: "Apple Laptop in Dark Blue Padded Case"',
+      detail: 'Identified as electronics (blue, gray).',
       timestamp: h(3.8)
     },
     {
       id: 'log-seed-2',
-      agent: 'Matcher Agent',
-      action: 'Matched item-lost-1 <-> item-found-1 (89%)',
-      detail: 'Spatial distance 25m, temporal delta +2.0h, semantic overlap high',
+      agent: 'Smart Matcher',
+      action: 'Found an 89% match for "Space Gray MacBook Pro 14\\""',
+      detail: 'Strong overlap across description, navy sleeve, and Central Library timeline.',
       timestamp: h(3.7)
     },
     {
       id: 'log-seed-3',
-      agent: 'Verification & Notification Agent',
-      action: 'Generated 3 ownership questions & notified aarav@example.edu',
-      detail: 'Awaiting claimant answers for match-seed-1',
+      agent: 'Ownership Check',
+      action: 'Prepared 3 verification questions and notified Aarav',
+      detail: 'Waiting for owner response before sharing contact details.',
       timestamp: h(3.7)
     }
   ];

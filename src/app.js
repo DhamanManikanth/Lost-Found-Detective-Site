@@ -10,7 +10,7 @@ import {
   processVerificationWorkflow
 } from './agents/orchestrator.js';
 import { suggestHandoffSpots } from './agents/recoveryAgent.js';
-import { buildGoogleMapsUrl, isGeminiConfigured } from './services/geminiService.js';
+import { isGeminiConfigured } from './services/geminiService.js';
 import {
   validateItemInput,
   validateRecoverySchedule,
@@ -77,8 +77,7 @@ function redactItemForPublic(item, revealContact = false) {
   return {
     ...safe,
     hasSecretDetails: Boolean(secretDetails),
-    contactEmail: revealContact ? contactEmail : undefined,
-    mapsUrl: buildGoogleMapsUrl(item.location, item.latitude, item.longitude)
+    contactEmail: revealContact ? contactEmail : undefined
   };
 }
 
@@ -132,8 +131,7 @@ export function createApp(store = defaultStore) {
           status: 'ok',
           googleServices: {
             geminiConfigured: isGeminiConfigured(),
-            geminiModel: config.geminiModel,
-            mapsIntegration: 'enabled'
+            geminiModel: config.geminiModel
           },
           stats: {
             totalItems: items.length,
