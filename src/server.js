@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { createApp } from './router.js';
+import { createApp, createRequestHandler } from './router.js';
 
 const server = createApp();
 
@@ -12,3 +12,5 @@ if (!process.env.VERCEL) {
     );
   });
 }
+
+export default createRequestHandler();
