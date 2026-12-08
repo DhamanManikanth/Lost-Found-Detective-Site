@@ -135,7 +135,7 @@ export function createRequestHandler(store = defaultStore) {
   return async (req, res) => {
     const host = req.headers?.host || 'localhost';
     const url = new URL(req.url || '/', `http://${host}`);
-    const pathname = url.pathname;
+    const pathname = url.searchParams.get('__path') || url.pathname;
     const method = (req.method || 'GET').toUpperCase();
 
     try {
