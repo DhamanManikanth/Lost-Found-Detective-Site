@@ -1,0 +1,20 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Runtime database & uploads (keep repo under 10 MB)
+data/runtime-*.json
+logs/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

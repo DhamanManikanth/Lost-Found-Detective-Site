@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lost &amp; Found Detective — AI Recovery Platform</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">AI</span>
+        <div>
+          <h1 class="brand-title">Lost &amp; Found Detective</h1>
+          <p class="brand-subtitle">Autonomous Gemini AI Matching, Verification &amp; Recovery</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span id="ai-status-pill" class="status-pill" aria-live="polite">Checking Google AI...</span>
+        <button id="reset-demo-btn" type="button" class="btn btn-ghost btn-sm">Reset Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="main-nav" aria-label="Primary sections">
+    <div class="container nav-inner" role="tablist" aria-label="Platform views">
+      <button type="button" role="tab" id="tab-report" aria-selected="true" aria-controls="panel-report" class="nav-tab active">
+        Report Item
+      </button>
+      <button type="button" role="tab" id="tab-matches" aria-selected="false" aria-controls="panel-matches" class="nav-tab">
+        Matches &amp; Recovery <span id="badge-matches" class="count-badge">0</span>
+      </button>
+      <button type="button" role="tab" id="tab-browse" aria-selected="false" aria-controls="panel-browse" class="nav-tab">
+        Browse Items <span id="badge-items" class="count-badge">0</span>
+      </button>
+      <button type="button" role="tab" id="tab-agents" aria-selected="false" aria-controls="panel-agents" class="nav-tab">
+        Agentic Pipeline <span id="badge-notifs" class="count-badge">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <main id="main-content" class="container main-layout" tabindex="-1">
+    <section aria-label="Live metrics" class="stats-grid">
+      <article class="stat-card">
+        <span class="stat-label">Active Reports</span>
+        <strong id="stat-total" class="stat-value">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">AI Matches</span>
+        <strong id="stat-matches" class="stat-value">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Recovered</span>
+        <strong id="stat-recovered" class="stat-value">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Unread Alerts</span>
+        <strong id="stat-alerts" class="stat-value">0</strong>
+      </article>
+    </section>
+
+    <div id="global-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- PANEL 1: REPORT ITEM -->
+    <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" class="panel">
+      <div class="panel-header">
+        <h2>Report a Lost or Found Item</h2>
+        <p>Our 4-agent AI pipeline analyzes your photo, matches across time &amp; location, generates ownership questions, and coordinates safe recovery.</p>
+      </div>
+
+      <form id="report-form" class="card form-grid" novalidate>
+        <fieldset class="form-fieldset full-span">
+          <legend>Report Type <span class="required">*</span></legend>
+          <div class="radio-row">
+            <label class="radio-card">
+              <input type="radio" name="type" value="lost" checked>
+              <span>I Lost Something</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="type" value="found">
+              <span>I Found Something</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="form-field">
+          <label for="item-title">Item Title <span class="required">*</span></label>
+          <input id="item-title" name="title" type="text" required minlength="3" maxlength="120"
+                 placeholder="e.g., Black Sony WH-1000XM5 Headphones">
+        </div>
+
+        <div class="form-field">
+          <label for="item-category">Category <span class="required">*</span></label>
+          <select id="item-category" name="category" required>
+            <option value="electronics">Electronics</option>
+            <option value="wallet">Wallet</option>
+            <option value="bags">Bags &amp; Backpacks</option>
+            <option value="keys">Keys</option>
+            <option value="documents">Documents &amp; IDs</option>
+            <option value="accessories">Accessories</option>
+            <option value="clothing">Clothing</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="item-color">Primary Color</label>
+          <input id="item-color" name="color" type="text" maxlength="50" placeholder="e.g., Black, Navy, Silver">
+        </div>
+
+        <div class="form-field">
+          <label for="item-timestamp">Date &amp; Time Lost/Found <span class="required">*</span></label>
+          <input id="item-timestamp" name="timestamp" type="datetime-local" required>
+        </div>
+
+        <div class="form-field full-span">
+          <label for="item-location">Location <span class="required">*</span></label>
+          <div class="location-row">
+            <input id="item-location" name="location" type="text" required minlength="2" maxlength="200"
+                   placeholder="e.g., Central Library 2nd Floor">
+            <button id="preset-loc-btn" type="button" class="btn btn-ghost btn-sm">Use Campus Library Coords</button>
+          </div>
+          <div class="coords-row">
+            <label for="item-lat" class="sr-only">Latitude (optional)</label>
+            <input id="item-lat" name="latitude" type="number" step="0.000001" placeholder="Lat (optional, e.g. 37.4275)">
+            <label for="item-lng" class="sr-only">Longitude (optional)</label>
+            <input id="item-lng" name="longitude" type="number" step="0.000001" placeholder="Lng (optional, e.g. -122.1697)">
+          </div>
+        </div>
+
+        <div class="form-field full-span">
+          <label for="item-description">Detailed Description <span class="required">*</span></label>
+          <textarea id="item-description" name="description" rows="3" required minlength="10" maxlength="2000"
+                    placeholder="Describe brand, distinguishing marks, case, contents, or surrounding context..."></textarea>
+        </div>
+
+        <div id="secret-details-group" class="form-field full-span" hidden>
+          <label for="item-secret">Hidden Ownership Details (Found Items Only — Kept Private)</label>
+          <textarea id="item-secret" name="secretDetails" rows="2" maxlength="500"
+                    aria-describedby="secret-hint"
+                    placeholder="e.g., Sticker on bottom, exact lockscreen wallpaper, item inside pocket..."></textarea>
+          <small id="secret-hint" class="field-hint">Never shown publicly. Used by the Verification Agent to test claimants.</small>
+        </div>
+
+        <div class="form-field full-span">
+          <label for="item-image">Item Photo (PNG, JPEG, WEBP, GIF — max 2 MB)</label>
+          <input id="item-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <div id="image-preview-wrap" class="image-preview" hidden>
+            <img id="image-preview" alt="Uploaded item preview">
+            <button id="clear-image-btn" type="button" class="btn btn-ghost btn-sm">Remove Photo</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="contact-name">Your Name <span class="required">*</span></label>
+          <input id="contact-name" name="contactName" type="text" required minlength="2" maxlength="80" placeholder="Alex Rivera">
+        </div>
+
+        <div class="form-field">
+          <label for="contact-email">Your Email <span class="required">*</span></label>
+          <input id="contact-email" name="contactEmail" type="email" required maxlength="120" placeholder="alex@example.edu">
+        </div>
+
+        <div id="form-error" class="form-error full-span" role="alert" hidden></div>
+
+        <div class="form-actions full-span">
+          <button id="submit-report-btn" type="submit" class="btn btn-primary">
+            Submit &amp; Run AI Detective Agents
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PANEL 2: MATCHES & RECOVERY -->
+    <section id="panel-matches" role="tabpanel" aria-labelledby="tab-matches" class="panel" hidden>
+      <div class="panel-header">
+        <h2>AI Matches, Ownership Verification &amp; Recovery</h2>
+        <p>Inspect multi-factor match scores, answer AI-generated verification questions, and schedule safe Google Maps handoffs.</p>
+      </div>
+      <div id="matches-list" class="stack-list"></div>
+    </section>
+
+    <!-- PANEL 3: BROWSE ITEMS -->
+    <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" class="panel" hidden>
+      <div class="panel-header">
+        <h2>Browse Reported Items</h2>
+        <div class="filter-bar">
+          <label for="filter-type" class="sr-only">Filter by type</label>
+          <select id="filter-type">
+            <option value="">All Types</option>
+            <option value="lost">Lost Only</option>
+            <option value="found">Found Only</option>
+          </select>
+          <label for="filter-search" class="sr-only">Search items</label>
+          <input id="filter-search" type="search" placeholder="Search title, location, color...">
+        </div>
+      </div>
+      <div id="items-grid" class="items-grid"></div>
+    </section>
+
+    <!-- PANEL 4: AGENTIC PIPELINE & NOTIFICATIONS -->
+    <section id="panel-agents" role="tabpanel" aria-labelledby="tab-agents" class="panel" hidden>
+      <div class="two-col">
+        <div>
+          <div class="panel-header">
+            <h2>Notifications</h2>
+            <p>Autonomous alerts sent to owners and finders.</p>
+          </div>
+          <div id="notifications-list" class="stack-list"></div>
+        </div>
+        <div>
+          <div class="panel-header">
+            <h2>Agentic Workflow Trace</h2>
+            <p>Live execution log of Intake, Matcher, Verification, and Recovery agents.</p>
+          </div>
+          <div id="agent-logs-list" class="stack-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <p>Lost &amp; Found Detective &middot; Powered by Google Gemini Multimodal AI &amp; Google Maps</p>
+    </div>
+  </footer>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
