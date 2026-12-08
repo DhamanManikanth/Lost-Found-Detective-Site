@@ -735,7 +735,9 @@ function setupEventListeners() {
   });
 }
 
-setupEventListeners();
-refreshAll().catch((err) => {
-  showToast(`Unable to load platform: ${err.message}`);
-});
+if (typeof document !== 'undefined') {
+  setupEventListeners();
+  refreshAll().catch((err) => {
+    showToast(`Unable to load platform: ${err.message}`);
+  });
+}
