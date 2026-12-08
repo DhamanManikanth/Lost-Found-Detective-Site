@@ -419,5 +419,3 @@ export function createRequestHandler(store = defaultStore) {
 export function createApp(store = defaultStore) {
   return http.createServer(createRequestHandler(store));
 }
-
-export default createRequestHandler();

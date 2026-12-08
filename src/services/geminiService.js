@@ -12,20 +12,6 @@ export function isGeminiConfigured() {
 }
 
 /**
- * Builds a Google Maps search URL for a location or coordinate pair.
- * @param {string} location
- * @param {number|null} [latitude]
- * @param {number|null} [longitude]
- * @returns {string}
- */
-export function buildGoogleMapsUrl(location, latitude = null, longitude = null) {
-  if (typeof latitude === 'number' && typeof longitude === 'number') {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location || 'Lost and Found')}`;
-}
-
-/**
  * Calls Google Gemini generateContent endpoint with optional image inlineData.
  * @param {object} params
  * @param {string} params.prompt
