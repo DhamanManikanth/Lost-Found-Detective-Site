@@ -50,14 +50,31 @@ describe('Finder Platform End-to-End API', () => {
     assert.equal('matchesCreated' in created, false);
   });
 
-  it('handles click-to-claim with spelling mistakes -> schedule -> recover', async () => {
-    // Claim seeded found wallet (item-found-2) with deliberate typos
+  it('handles click-to-claim with MCQ questions and typo-tolerant item name -> schedule -> recover', async () => {
+    // 1. Fetch framed MCQ challenge for seeded found wallet (item-found-2)
+    const chalRes = await fetch(`${baseUrl}/api/items/item-found-2/challenge`);
+    assert.equal(chalRes.status, 200);
+    const challenge = await chalRes.json();
+    assert.ok(challenge.challengeId);
+    assert.ok(challenge.questions.length >= 2);
+    // Ensure correctIndex is never leaked to client
+    assert.equal('correctIndex' in challenge.questions[0], false);
+
+    // Determine correct indices from known seeded item-found-2 attributes (Brown, Student ID card and blue transit pass inside)
+    const selectedAnswers = challenge.questions.map((q) => {
+      const idx = q.options.findIndex(
+        (opt) => opt.toLowerCase().includes('brown') || opt.toLowerCase().includes('transit pass')
+      );
+      return idx >= 0 ? idx : 0;
+    });
+
     const claimRes = await fetch(`${baseUrl}/api/items/item-found-2/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        challengeId: challenge.challengeId,
         itemName: 'brown lether walet',
-        privateDetail: 'studnt id card and bule transet pas inside',
+        selectedAnswers,
         claimantName: 'Maya Patel',
         claimantEmail: 'maya@example.edu'
       })

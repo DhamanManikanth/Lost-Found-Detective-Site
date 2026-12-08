@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import { runIntakeAgent } from './intakeAgent.js';
-import { evaluateClaimWithAI } from '../services/geminiService.js';
+import {
+  evaluateClaimWithMCQ,
+  generateItemChallengeMCQ
+} from '../services/geminiService.js';
 
 /**
  * Ingests a newly reported item without automatic matching.
@@ -11,25 +14,55 @@ export async function processNewItemWorkflow({ store, input }) {
 }
 
 /**
- * Evaluates a user-initiated claim (Item Name + Private Verification Detail)
- * against a reported item, tolerating spelling mistakes.
+ * Generates framed MCQ verification questions for an item and stores answers server-side.
+ */
+export async function createItemChallengeWorkflow({ store, item }) {
+  const generated = await generateItemChallengeMCQ({ item });
+  const challenge = store.addChallenge({
+    id: store.generateId('chal'),
+    itemId: item.id,
+    provider: generated.provider,
+    questions: generated.questions,
+    createdAt: new Date().toISOString()
+  });
+
+  // Never expose correctIndex to client
+  return {
+    challengeId: challenge.id,
+    questions: challenge.questions.map((q) => ({
+      id: q.id,
+      question: q.question,
+      options: q.options
+    }))
+  };
+}
+
+/**
+ * Evaluates a user-initiated claim (Item Name + MCQ answers) against a reported item.
  */
 export async function processItemClaimWorkflow({
   store,
   item,
+  challenge,
   itemName,
-  privateDetail,
+  selectedAnswers,
   claimantName,
   claimantEmail
 }) {
-  const evaluation = await evaluateClaimWithAI({ item, itemName, privateDetail });
+  const evaluation = evaluateClaimWithMCQ({
+    item,
+    itemName,
+    challenge,
+    selectedAnswers
+  });
   const status = evaluation.verified ? 'verified' : 'needs_review';
 
   const claim = store.addClaim({
     id: store.generateId('claim'),
     itemId: item.id,
+    challengeId: challenge.id,
     itemName,
-    privateDetail,
+    selectedAnswers,
     claimantName,
     claimantEmail,
     status,

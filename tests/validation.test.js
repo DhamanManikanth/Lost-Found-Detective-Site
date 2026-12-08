@@ -44,11 +44,12 @@ describe('Validation & Security Helpers', () => {
   });
 
   it('validates user claim input and recovery schedule', () => {
-    assert.equal(validateClaimInput({ itemName: '', privateDetail: '' }).valid, false);
+    assert.equal(validateClaimInput({ itemName: '', selectedAnswers: [] }).valid, false);
     assert.equal(
       validateClaimInput({
+        challengeId: 'chal-1234',
         itemName: 'MacBook',
-        privateDetail: 'Gemini sticker on corner',
+        selectedAnswers: [1, 2],
         claimantName: 'Aarav',
         claimantEmail: 'aarav@example.edu'
       }).valid,

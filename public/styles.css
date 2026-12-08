@@ -504,6 +504,29 @@ textarea {
   font-size: 1.25rem;
 }
 
+.mcq-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.mcq-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.mcq-option:hover {
+  background: var(--periwinkle);
+}
+
 .item-card h3 {
   margin: 0.2rem 0 0;
   font-size: 1.1rem;

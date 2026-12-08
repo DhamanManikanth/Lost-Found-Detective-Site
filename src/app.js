@@ -4,6 +4,7 @@ import path from 'node:path';
 import { config, ROOT_DIR } from './config.js';
 import { defaultStore } from './db/store.js';
 import {
+  createItemChallengeWorkflow,
   processClaimRecoverWorkflow,
   processClaimScheduleWorkflow,
   processItemClaimWorkflow,
@@ -150,7 +151,19 @@ export function createApp(store = defaultStore) {
         return sendJson(res, 201, { item: redactItemForPublic(result.item, false) });
       }
 
-      // User-initiated claim: click item -> take next step -> enter itemName + privateDetail
+      // Generate framed MCQ ownership questions for an item
+      const challengeRoute = /^\/api\/items\/([^/]+)\/challenge$/.exec(pathname);
+      if (method === 'GET' && challengeRoute) {
+        const itemId = decodeURIComponent(challengeRoute[1]);
+        const item = store.getItemById(itemId);
+        if (!item) {
+          return sendJson(res, 404, { error: 'Item not found' });
+        }
+        const challenge = await createItemChallengeWorkflow({ store, item });
+        return sendJson(res, 200, challenge);
+      }
+
+      // User-initiated claim: itemName + MCQ answers
       const claimRoute = /^\/api\/items\/([^/]+)\/claim$/.exec(pathname);
       if (method === 'POST' && claimRoute) {
         const itemId = decodeURIComponent(claimRoute[1]);
@@ -163,9 +176,14 @@ export function createApp(store = defaultStore) {
         if (!validation.valid) {
           return sendJson(res, 400, { error: 'Validation failed', details: validation.errors });
         }
+        const challenge = store.getChallengeById(validation.data.challengeId);
+        if (!challenge || challenge.itemId !== item.id) {
+          return sendJson(res, 400, { error: 'Invalid or expired verification challenge. Please reopen the item.' });
+        }
         const claim = await processItemClaimWorkflow({
           store,
           item,
+          challenge,
           ...validation.data
         });
         return sendJson(res, 201, { claim: hydrateClaim(store, claim) });

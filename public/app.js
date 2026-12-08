@@ -5,7 +5,8 @@ const state = {
   agentLogs: [],
   health: null,
   imageDataUrl: '',
-  selectedItem: null
+  selectedItem: null,
+  activeChallenge: null
 };
 
 const tabs = ['find', 'report', 'agents'];
@@ -117,8 +118,9 @@ function renderHeaderAndStats() {
   document.getElementById('badge-claims').textContent = String(state.claims.length);
 }
 
-function openClaimStep(item) {
+async function openClaimStep(item) {
   state.selectedItem = item;
+  state.activeChallenge = null;
   renderItems();
 
   const section = document.getElementById('claim-section');
@@ -126,8 +128,46 @@ function openClaimStep(item) {
   document.getElementById('claim-selected-desc').textContent = item.description;
   document.getElementById('claim-feedback').hidden = true;
   document.getElementById('claim-form').reset();
+
+  const mcqContainer = document.getElementById('claim-mcq-container');
+  mcqContainer.innerHTML = '';
+  mcqContainer.appendChild(el('p', { className: 'field-hint', textContent: 'Preparing verification questions...' }));
+
   section.hidden = false;
   section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  try {
+    const challenge = await api(`/api/items/${encodeURIComponent(item.id)}/challenge`);
+    state.activeChallenge = challenge;
+    mcqContainer.innerHTML = '';
+
+    challenge.questions.forEach((q, qIdx) => {
+      const fieldset = el('fieldset', { className: 'form-fieldset' }, [
+        el('legend', { textContent: `${qIdx + 1}. ${q.question}` })
+      ]);
+      const optionsWrap = el('div', { className: 'mcq-options' });
+      q.options.forEach((optText, optIdx) => {
+        const radio = el('input', {
+          type: 'radio',
+          name: `mcq-${qIdx}`,
+          value: String(optIdx),
+          required: 'true'
+        });
+        optionsWrap.appendChild(
+          el('label', { className: 'mcq-option' }, [
+            radio,
+            el('span', { textContent: optText })
+          ])
+        );
+      });
+      fieldset.appendChild(optionsWrap);
+      mcqContainer.appendChild(fieldset);
+    });
+  } catch (err) {
+    mcqContainer.innerHTML = '';
+    mcqContainer.appendChild(el('p', { className: 'form-error', textContent: err.message }));
+  }
+
   document.getElementById('claim-item-name').focus();
 }
 
@@ -363,18 +403,31 @@ function setupEventListeners() {
 
   document.getElementById('claim-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.selectedItem) return;
+    if (!state.selectedItem || !state.activeChallenge) return;
 
     const feedbackEl = document.getElementById('claim-feedback');
     feedbackEl.hidden = true;
     const form = e.target;
 
+    const selectedAnswers = state.activeChallenge.questions.map((_, qIdx) => {
+      const checked = form.querySelector(`input[name="mcq-${qIdx}"]:checked`);
+      return checked ? Number(checked.value) : -1;
+    });
+
+    if (selectedAnswers.some((idx) => idx < 0)) {
+      feedbackEl.className = 'form-error full-span';
+      feedbackEl.textContent = 'Please select an answer for every verification question.';
+      feedbackEl.hidden = false;
+      return;
+    }
+
     try {
       const res = await api(`/api/items/${encodeURIComponent(state.selectedItem.id)}/claim`, {
         method: 'POST',
         body: JSON.stringify({
+          challengeId: state.activeChallenge.challengeId,
           itemName: form.itemName.value,
-          privateDetail: form.privateDetail.value,
+          selectedAnswers,
           claimantName: form.claimantName.value,
           claimantEmail: form.claimantEmail.value
         })

@@ -254,51 +254,138 @@ export async function generateVerificationQuestionsWithAI({ foundItem, lostItem 
 }
 
 /**
- * Evaluates a user's claim (itemName + privateDetail) against a reported item.
- * Tolerates spelling mistakes and typos.
+ * Generates 2-3 framed multiple-choice (MCQ) ownership questions for a reported item.
+ * Keeps correctIndex server-side so answers are never leaked to the browser.
  */
-export async function evaluateClaimWithAI({ item, itemName, privateDetail }) {
+export async function generateItemChallengeMCQ({ item }) {
   const prompt = [
     'You are an Ownership Verification assistant for a Lost & Found platform.',
-    'Compare the claimant input (itemName and privateDetail) against the reported item.',
-    'IMPORTANT: Ignore spelling mistakes, typos, and minor wording differences. Match based on meaning and key details.',
-    'Return strict JSON: { "verified": boolean, "confidence": number (0 to 1), "feedback": string }.',
-    `REPORTED ITEM: title="${item.title}", color="${item.color}", description="${item.description}", secretDetails="${item.secretDetails || 'none'}"`,
-    `CLAIMANT INPUT: itemName="${itemName}", privateDetail="${privateDetail}"`
+    'Generate exactly 3 specific, natural multiple-choice (MCQ) questions to verify the true owner of this item.',
+    'Frame questions naturally — for example, if there is a scratch, sticker, or item inside, ask "Where is the sticker/scratch located?" or "What was found inside?"',
+    'Provide 4 plausible options per question (1 correct based on item details, 3 realistic distractors).',
+    'Return strict JSON: { "questions": [ { "id": "q1", "question": string, "options": [string, string, string, string], "correctIndex": number (0-3) } ] }.',
+    `ITEM: title="${item.title}", category="${item.category}", color="${item.color}", description="${item.description}", secretDetails="${item.secretDetails || 'none'}"`
   ].join('\n');
 
   const geminiResult = await callGemini({ prompt, expectJson: true });
-  if (geminiResult && typeof geminiResult.verified === 'boolean') {
-    const confidence = typeof geminiResult.confidence === 'number'
-      ? Math.max(0, Math.min(1, geminiResult.confidence))
-      : geminiResult.verified ? 0.85 : 0.3;
+  if (
+    geminiResult &&
+    Array.isArray(geminiResult.questions) &&
+    geminiResult.questions.length >= 2
+  ) {
     return {
       provider: 'gemini-api',
-      verified: geminiResult.verified,
-      confidence,
-      feedback: String(geminiResult.feedback || 'Ownership checked.')
+      questions: geminiResult.questions.slice(0, 3).map((q, idx) => ({
+        id: q.id || `q${idx + 1}`,
+        question: String(q.question || ''),
+        options: Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : [],
+        correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0
+      }))
     };
   }
 
-  // Spelling-tolerant fuzzy fallback
-  const titleReference = `${item.title} ${item.color} ${item.category}`;
-  const detailReference = `${item.secretDetails || ''} ${item.description} ${item.title}`;
+  // Smart tailored MCQ fallback based on secretDetails, description, and category
+  const secret = (item.secretDetails || '').trim();
+  const desc = (item.description || '').toLowerCase();
+  const secretLower = secret.toLowerCase();
+  const questions = [];
 
-  const nameScore = fuzzyTextOverlap(itemName, titleReference);
-  const detailScore = fuzzyTextOverlap(privateDetail, detailReference);
+  // Q1: Sticker / scratch / mark location if mentioned, otherwise color/material
+  if (secretLower.includes('corner') || secretLower.includes('sticker') || secretLower.includes('scratch')) {
+    const locationMatch = /bottom-right corner|top-left|center|back|front|side/i.exec(secret);
+    const correctPlace = locationMatch ? locationMatch[0] : 'Bottom-right corner';
+    const distractors = ['Top-left edge', 'Center of the lid', 'Inside the back panel'].filter(
+      (d) => d.toLowerCase() !== correctPlace.toLowerCase()
+    );
+    questions.push({
+      id: 'q1',
+      question: 'There is a sticker or mark on this item — where is it located?',
+      options: [distractors[0], correctPlace, distractors[1], distractors[2]].slice(0, 4),
+      correctIndex: 1
+    });
+  } else {
+    const colorLabel = item.color ? `${item.color.charAt(0).toUpperCase()}${item.color.slice(1)}` : 'Dark';
+    const otherColors = ['Silver', 'Red', 'Green', 'White'].filter(
+      (c) => c.toLowerCase() !== colorLabel.toLowerCase()
+    );
+    questions.push({
+      id: 'q1',
+      question: 'What is the primary color of this item?',
+      options: [colorLabel, otherColors[0], otherColors[1], otherColors[2]],
+      correctIndex: 0
+    });
+  }
 
-  const combined = item.secretDetails
-    ? Number((nameScore * 0.35 + detailScore * 0.65).toFixed(2))
-    : Number((nameScore * 0.5 + detailScore * 0.5).toFixed(2));
-
-  const verified = combined >= 0.35 || (nameScore >= 0.45 && detailScore >= 0.25);
+  // Q2: Contents / accessory / secret detail
+  if (secret) {
+    const parts = secret.split(',').map((s) => s.trim()).filter(Boolean);
+    const correctDetail = parts[parts.length - 1] || secret;
+    questions.push({
+      id: 'q2',
+      question: 'Which of these specific details matches what was found with the item?',
+      options: [
+        'A handwritten sticky note with a phone number',
+        'A set of spare house keys',
+        correctDetail,
+        'A silver fountain pen'
+      ],
+      correctIndex: 2
+    });
+  } else {
+    const styleOption = desc.includes('bifold')
+      ? 'Bifold leather'
+      : desc.includes('zippered') || desc.includes('sleeve')
+        ? 'Zippered padded sleeve'
+        : `Standard ${item.category} design`;
+    questions.push({
+      id: 'q2',
+      question: 'Which style or exterior detail best describes it?',
+      options: [
+        'Hard plastic shell with latch',
+        styleOption,
+        'Canvas drawstring pouch',
+        'Metallic clip-on frame'
+      ],
+      correctIndex: 1
+    });
+  }
 
   return {
-    provider: 'fuzzy-matcher',
+    provider: 'smart-mcq',
+    questions
+  };
+}
+
+/**
+ * Evaluates a user's claim (itemName + MCQ answers) against a reported item.
+ */
+export function evaluateClaimWithMCQ({ item, itemName, challenge, selectedAnswers }) {
+  const titleReference = `${item.title} ${item.color} ${item.category}`;
+  const nameScore = fuzzyTextOverlap(itemName, titleReference);
+
+  const totalQs = challenge.questions.length;
+  let correctCount = 0;
+  for (let i = 0; i < totalQs; i++) {
+    if (Number(selectedAnswers[i]) === challenge.questions[i].correctIndex) {
+      correctCount += 1;
+    }
+  }
+
+  const mcqScore = totalQs > 0 ? correctCount / totalQs : 0;
+  const nameOk = nameScore >= 0.35;
+  const verified = nameOk && correctCount === totalQs;
+  const confidence = Number((nameScore * 0.3 + mcqScore * 0.7).toFixed(2));
+
+  return {
+    provider: challenge.provider || 'smart-mcq',
     verified,
-    confidence: combined,
+    confidence,
+    correctCount,
+    totalQs,
     feedback: verified
-      ? 'Ownership confirmed — your item name and verification details match this report.'
-      : 'The details provided did not closely match this item. Please double-check and try again with more specific details.'
+      ? `Ownership confirmed (${correctCount}/${totalQs} questions matched). You can now schedule a safe pickup.`
+      : !nameOk
+        ? 'The item name did not closely match this report. Please check and try again.'
+        : `You matched ${correctCount} of ${totalQs} verification questions. Please double-check the item details and try again.`
   };
 }

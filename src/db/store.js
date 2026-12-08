@@ -109,6 +109,7 @@ function createInitialSeed() {
   ];
 
   const claims = [];
+  const challenges = [];
 
   const notifications = [];
 
@@ -122,7 +123,7 @@ function createInitialSeed() {
     }
   ];
 
-  return { items, claims, notifications, agentLogs };
+  return { items, claims, challenges, notifications, agentLogs };
 }
 
 /**
@@ -192,6 +193,18 @@ export class LostFoundStore {
     this.data.items[idx] = { ...this.data.items[idx], ...patch };
     this.save();
     return this.data.items[idx];
+  }
+
+  addChallenge(challenge) {
+    if (!Array.isArray(this.data.challenges)) this.data.challenges = [];
+    this.data.challenges.unshift(challenge);
+    this.save();
+    return challenge;
+  }
+
+  getChallengeById(id) {
+    if (!Array.isArray(this.data.challenges)) return null;
+    return this.data.challenges.find((c) => c.id === id) || null;
   }
 
   getClaims() {

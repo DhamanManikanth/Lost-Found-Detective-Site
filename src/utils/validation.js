@@ -164,14 +164,26 @@ export function validateClaimInput(body) {
     return { valid: false, errors: ['Request body must be a JSON object.'] };
   }
 
+  const challengeId = sanitizeText(body.challengeId, 60);
+  if (!challengeId) {
+    errors.push('Challenge ID is required.');
+  }
+
   const itemName = sanitizeText(body.itemName, 120);
   if (itemName.length < 2) {
     errors.push('Please enter the item name.');
   }
 
-  const privateDetail = sanitizeText(body.privateDetail, 500);
-  if (privateDetail.length < 3) {
-    errors.push('Please enter a private verification detail.');
+  if (!Array.isArray(body.selectedAnswers) || body.selectedAnswers.length === 0) {
+    errors.push('Please answer all verification questions.');
+  }
+
+  const selectedAnswers = Array.isArray(body.selectedAnswers)
+    ? body.selectedAnswers.map((a) => Number(a))
+    : [];
+
+  if (selectedAnswers.some((n) => !Number.isInteger(n) || n < 0 || n > 3)) {
+    errors.push('Each selected answer must be a valid option.');
   }
 
   const claimantName = sanitizeText(body.claimantName, 80) || 'Owner';
@@ -188,8 +200,9 @@ export function validateClaimInput(body) {
     valid: true,
     errors: [],
     data: {
+      challengeId,
       itemName,
-      privateDetail,
+      selectedAnswers,
       claimantName,
       claimantEmail: claimantEmail || 'owner@example.edu'
     }
