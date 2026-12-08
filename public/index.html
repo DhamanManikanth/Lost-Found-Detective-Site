@@ -17,17 +17,14 @@
 
       <nav class="main-nav" aria-label="Primary navigation">
         <div class="nav-list" role="tablist" aria-label="Platform sections">
-          <button type="button" role="tab" id="tab-report" aria-selected="true" aria-controls="panel-report" class="nav-link active">
+          <button type="button" role="tab" id="tab-find" aria-selected="true" aria-controls="panel-find" class="nav-link active">
+            FIND <span id="badge-items" class="nav-count">0</span>
+          </button>
+          <button type="button" role="tab" id="tab-report" aria-selected="false" aria-controls="panel-report" class="nav-link">
             REPORT
           </button>
-          <button type="button" role="tab" id="tab-matches" aria-selected="false" aria-controls="panel-matches" class="nav-link">
-            MATCHES <span id="badge-matches" class="nav-count">0</span>
-          </button>
-          <button type="button" role="tab" id="tab-browse" aria-selected="false" aria-controls="panel-browse" class="nav-link">
-            ITEMS <span id="badge-items" class="nav-count">0</span>
-          </button>
           <button type="button" role="tab" id="tab-agents" aria-selected="false" aria-controls="panel-agents" class="nav-link">
-            ACTIVITY <span id="badge-notifs" class="nav-count">0</span>
+            ACTIVITY <span id="badge-claims" class="nav-count">0</span>
           </button>
         </div>
       </nav>
@@ -48,14 +45,14 @@
           We reunite <span class="hero-accent">lost things.</span>
         </h1>
         <p class="hero-subtitle">
-          Share a photo or short description of what you lost or found. Our platform identifies likely matches, confirms ownership with simple questions, and helps coordinate a safe return.
+          Check items that have been found, select yours to take the next step, and confirm ownership with a private detail. Spelling mistakes are completely fine.
         </p>
         <div class="hero-cta-row">
-          <button type="button" id="cta-report-btn" class="btn btn-ink">
-            REPORT AN ITEM
+          <button type="button" id="cta-find-btn" class="btn btn-ink">
+            FIND MISSING ITEM
           </button>
-          <button type="button" id="cta-matches-btn" class="btn btn-periwinkle">
-            VIEW MATCHES ↗
+          <button type="button" id="cta-report-btn" class="btn btn-periwinkle">
+            REPORT AN ITEM ↗
           </button>
         </div>
       </div>
@@ -63,11 +60,11 @@
       <div class="hero-stats" aria-label="Live statistics">
         <article class="stat-tile tile-periwinkle">
           <strong id="stat-total" class="stat-number">0</strong>
-          <span class="stat-caption">ACTIVE REPORTS</span>
+          <span class="stat-caption">REPORTED ITEMS</span>
         </article>
         <article class="stat-tile tile-coral">
-          <strong id="stat-matches" class="stat-number">0</strong>
-          <span class="stat-caption">SMART MATCHES</span>
+          <strong id="stat-claims" class="stat-number">0</strong>
+          <span class="stat-caption">ACTIVE CLAIMS</span>
         </article>
         <article class="stat-tile tile-sage">
           <strong id="stat-recovered" class="stat-number">0</strong>
@@ -79,13 +76,11 @@
 
   <div class="ticker-bar" aria-hidden="true">
     <div class="ticker-track">
-      <span>PHOTO ANALYSIS</span>
+      <span>CHECK MISSING ITEMS</span>
       <span class="ticker-star">✦</span>
-      <span>SMART MATCHING</span>
+      <span>TYPO-TOLERANT SEARCH</span>
       <span class="ticker-star">✦</span>
-      <span>OWNERSHIP CHECK</span>
-      <span class="ticker-star">✦</span>
-      <span>INSTANT ALERTS</span>
+      <span>PRIVATE OWNERSHIP CHECK</span>
       <span class="ticker-star">✦</span>
       <span>SAFE HANDOFF</span>
       <span class="ticker-star">✦</span>
@@ -96,11 +91,78 @@
   <main id="main-content" class="container main-layout" tabindex="-1">
     <div id="global-toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <!-- PANEL 1: REPORT ITEM -->
-    <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" class="panel">
+    <!-- PANEL 1: FIND MISSING ITEMS -->
+    <section id="panel-find" role="tabpanel" aria-labelledby="tab-find" class="panel">
+      <div class="panel-header browse-header">
+        <div>
+          <h2>Find Missing Items</h2>
+          <p>Search below (spelling mistakes are fine). If you see your item, click it to take the next step.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="filter-type" class="sr-only">Filter by type</label>
+          <select id="filter-type">
+            <option value="">All Reports</option>
+            <option value="found" selected>Found Items</option>
+            <option value="lost">Lost Items</option>
+          </select>
+          <label for="filter-search" class="sr-only">Search items</label>
+          <input id="filter-search" type="search" placeholder="Search item, color, keyword...">
+        </div>
+      </div>
+
+      <div id="items-grid" class="items-grid"></div>
+
+      <!-- NEXT STEP: CLAIM & VERIFY DRAWER/CARD -->
+      <section id="claim-section" class="card claim-panel" aria-live="polite" hidden>
+        <div class="claim-header">
+          <div>
+            <span class="tag tag-found">NEXT STEP · OWNERSHIP CHECK</span>
+            <h3 id="claim-selected-title">Selected Item</h3>
+            <p id="claim-selected-desc" class="field-hint"></p>
+          </div>
+          <button type="button" id="close-claim-btn" class="btn btn-white btn-sm">CLOSE</button>
+        </div>
+
+        <form id="claim-form" class="form-grid" novalidate>
+          <div class="form-field">
+            <label for="claim-item-name">Item Name <span class="required">*</span></label>
+            <input id="claim-item-name" name="itemName" type="text" required minlength="2" maxlength="120"
+                   placeholder="e.g., Brown Leather Wallet or MacBook Pro">
+          </div>
+
+          <div class="form-field">
+            <label for="claim-name">Your Name <span class="required">*</span></label>
+            <input id="claim-name" name="claimantName" type="text" required minlength="2" maxlength="80"
+                   placeholder="Alex Rivera">
+          </div>
+
+          <div class="form-field full-span">
+            <label for="claim-private-detail">Private Verification Detail <span class="required">*</span></label>
+            <textarea id="claim-private-detail" name="privateDetail" rows="2" required minlength="3" maxlength="500"
+                      aria-describedby="claim-detail-hint"
+                      placeholder="Describe something only the owner knows (sticker, contents inside, case brand, wallpaper...)"></textarea>
+            <small id="claim-detail-hint" class="field-hint">Don't worry about exact spelling — we match by meaning and key details.</small>
+          </div>
+
+          <div class="form-field full-span">
+            <label for="claim-email">Your Email (for pickup code)</label>
+            <input id="claim-email" name="claimantEmail" type="email" maxlength="120" placeholder="alex@example.edu">
+          </div>
+
+          <div id="claim-feedback" class="full-span" hidden></div>
+
+          <div class="form-actions full-span">
+            <button type="submit" class="btn btn-ink">VERIFY &amp; CONTINUE</button>
+          </div>
+        </form>
+      </section>
+    </section>
+
+    <!-- PANEL 2: REPORT ITEM -->
+    <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" class="panel" hidden>
       <div class="panel-header">
         <h2>Report a Lost or Found Item</h2>
-        <p>Don't worry if you aren't sure where you lost it — location is completely optional.</p>
+        <p>Location is optional — leave it blank if you aren't sure where it happened.</p>
       </div>
 
       <form id="report-form" class="card form-grid" novalidate>
@@ -165,7 +227,7 @@
           <textarea id="item-secret" name="secretDetails" rows="2" maxlength="500"
                     aria-describedby="secret-hint"
                     placeholder="e.g., Sticker on the bottom, lockscreen photo, or item inside a pocket..."></textarea>
-          <small id="secret-hint" class="field-hint">Kept private and never shown publicly. Used only to confirm the true owner.</small>
+          <small id="secret-hint" class="field-hint">Kept private and never shown publicly. Used only when an owner claims this item.</small>
         </div>
 
         <div class="form-field full-span">
@@ -197,50 +259,24 @@
       </form>
     </section>
 
-    <!-- PANEL 2: MATCHES & RECOVERY -->
-    <section id="panel-matches" role="tabpanel" aria-labelledby="tab-matches" class="panel" hidden>
-      <div class="panel-header">
-        <h2>Potential Matches &amp; Recovery</h2>
-        <p>Review matched items, answer quick ownership questions, and arrange a safe handoff.</p>
-      </div>
-      <div id="matches-list" class="stack-list"></div>
-    </section>
-
-    <!-- PANEL 3: BROWSE ITEMS -->
-    <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" class="panel" hidden>
-      <div class="panel-header browse-header">
-        <div>
-          <h2>Reported Items</h2>
-          <p>Browse all active lost and found reports.</p>
-        </div>
-        <div class="filter-bar">
-          <label for="filter-type" class="sr-only">Filter by type</label>
-          <select id="filter-type">
-            <option value="">All Reports</option>
-            <option value="lost">Lost Only</option>
-            <option value="found">Found Only</option>
-          </select>
-          <label for="filter-search" class="sr-only">Search items</label>
-          <input id="filter-search" type="search" placeholder="Search item, color, location...">
-        </div>
-      </div>
-      <div id="items-grid" class="items-grid"></div>
-    </section>
-
-    <!-- PANEL 4: ACTIVITY & ALERTS -->
+    <!-- PANEL 3: ACTIVITY & CLAIMS -->
     <section id="panel-agents" role="tabpanel" aria-labelledby="tab-agents" class="panel" hidden>
+      <div class="panel-header">
+        <h2>Claims &amp; Pickup</h2>
+        <p>Verified claims, pickup schedules, and case activity.</p>
+      </div>
+      <div id="claims-list" class="stack-list" style="margin-bottom: 2rem;"></div>
+
       <div class="two-col">
         <div>
           <div class="panel-header">
             <h2>Notifications</h2>
-            <p>Updates sent to owners and finders.</p>
           </div>
           <div id="notifications-list" class="stack-list"></div>
         </div>
         <div>
           <div class="panel-header">
             <h2>Case Activity</h2>
-            <p>Step-by-step progress as matches are reviewed and verified.</p>
           </div>
           <div id="agent-logs-list" class="stack-list"></div>
         </div>

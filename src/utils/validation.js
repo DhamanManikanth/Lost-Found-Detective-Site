@@ -155,25 +155,45 @@ export function validateItemInput(body, maxImageBytes = 2 * 1024 * 1024) {
 }
 
 /**
- * Validates verification answers submission.
+ * Validates a user-initiated claim on a reported item.
  * @param {Record<string, unknown>} body
  */
-export function validateVerificationAnswers(body) {
+export function validateClaimInput(body) {
   const errors = [];
-  if (!body || typeof body !== 'object' || !Array.isArray(body.answers)) {
-    return { valid: false, errors: ['Answers must be provided as an array.'] };
+  if (!body || typeof body !== 'object') {
+    return { valid: false, errors: ['Request body must be a JSON object.'] };
   }
-  if (body.answers.length === 0 || body.answers.length > 5) {
-    errors.push('Between 1 and 5 answers are required.');
+
+  const itemName = sanitizeText(body.itemName, 120);
+  if (itemName.length < 2) {
+    errors.push('Please enter the item name.');
   }
-  const answers = body.answers.map((ans) => sanitizeText(ans, 400));
-  if (answers.some((ans) => ans.length < 1)) {
-    errors.push('Each verification answer must be non-empty.');
+
+  const privateDetail = sanitizeText(body.privateDetail, 500);
+  if (privateDetail.length < 3) {
+    errors.push('Please enter a private verification detail.');
   }
+
+  const claimantName = sanitizeText(body.claimantName, 80) || 'Owner';
+  const claimantEmail = sanitizeText(body.claimantEmail, 120).toLowerCase();
+  if (claimantEmail && !isValidEmail(claimantEmail)) {
+    errors.push('Please provide a valid email address.');
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
-  return { valid: true, errors: [], data: { answers } };
+
+  return {
+    valid: true,
+    errors: [],
+    data: {
+      itemName,
+      privateDetail,
+      claimantName,
+      claimantEmail: claimantEmail || 'owner@example.edu'
+    }
+  };
 }
 
 /**

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { LostFoundStore } from '../src/db/store.js';
 
-describe('Lost & Found Platform End-to-End API', () => {
+describe('Finder Platform End-to-End API', () => {
   let server;
   let baseUrl;
   let store;
@@ -20,92 +20,70 @@ describe('Lost & Found Platform End-to-End API', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('serves health check with Google Gemini metadata', async () => {
-    const res = await fetch(`${baseUrl}/api/health`);
+  it('supports typo-tolerant search in GET /api/items', async () => {
+    const res = await fetch(`${baseUrl}/api/items?type=found&search=walet`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.status, 'ok');
-    assert.ok('geminiConfigured' in body.googleServices);
+    assert.ok(body.items.length >= 1);
+    assert.ok(body.items[0].title.toLowerCase().includes('wallet'));
+    assert.equal('secretDetails' in body.items[0], false);
   });
 
-  it('redacts secretDetails from public GET /api/items', async () => {
-    const res = await fetch(`${baseUrl}/api/items`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.ok(body.items.length >= 3);
-    for (const item of body.items) {
-      assert.equal('secretDetails' in item, false);
-      assert.equal(item.contactEmail, undefined);
-    }
-  });
-
-  it('runs autonomous match -> verify -> schedule -> recover workflow with optional location', async () => {
+  it('does not create automatic matches on POST /api/items', async () => {
     const createRes = await fetch(`${baseUrl}/api/items`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        type: 'found',
+        type: 'lost',
         title: 'Brown Leather Bifold Wallet',
-        description: 'Found a worn brown leather bifold wallet with student ID and transit pass.',
+        description: 'Lost a brown leather wallet with student ID inside.',
         category: 'wallet',
         color: 'brown',
         location: '',
         timestamp: new Date().toISOString(),
-        contactName: 'Kiran Verma',
-        contactEmail: 'kiran@example.edu',
-        secretDetails: 'Student ID card and blue transit pass inside'
+        contactName: 'Maya Patel',
+        contactEmail: 'maya@example.edu'
       })
     });
-
     assert.equal(createRes.status, 201);
     const created = await createRes.json();
-    assert.ok(created.matchesCreated.length >= 1);
+    assert.equal('matchesCreated' in created, false);
+  });
 
-    const match = created.matchesCreated[0];
-    assert.equal(match.status, 'verifying');
-    assert.equal(match.questions.length, 3);
-
-    const prematureSchedule = await fetch(`${baseUrl}/api/matches/${match.id}/schedule`, {
+  it('handles click-to-claim with spelling mistakes -> schedule -> recover', async () => {
+    // Claim seeded found wallet (item-found-2) with deliberate typos
+    const claimRes = await fetch(`${baseUrl}/api/items/item-found-2/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        handoffLocation: 'Main Reception',
+        itemName: 'brown lether walet',
+        privateDetail: 'studnt id card and bule transet pas inside',
+        claimantName: 'Maya Patel',
+        claimantEmail: 'maya@example.edu'
+      })
+    });
+    assert.equal(claimRes.status, 201);
+    const claimBody = await claimRes.json();
+    assert.equal(claimBody.claim.status, 'verified');
+
+    const schedRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/schedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handoffLocation: 'Main Reception Desk',
         scheduledTime: new Date(Date.now() + 3600000).toISOString()
-      })
-    });
-    assert.equal(prematureSchedule.status, 409);
-
-    const verifyRes = await fetch(`${baseUrl}/api/matches/${match.id}/verify`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        answers: [
-          'Student ID card and blue transit pass inside',
-          'Worn brown leather bifold wallet',
-          'Engineering Quad coffee kiosk'
-        ]
-      })
-    });
-    assert.equal(verifyRes.status, 200);
-    const verifiedBody = await verifyRes.json();
-    assert.equal(verifiedBody.match.status, 'verified');
-
-    const schedRes = await fetch(`${baseUrl}/api/matches/${match.id}/schedule`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        handoffLocation: 'Main Reception / Lost & Found Desk',
-        scheduledTime: new Date(Date.now() + 7200000).toISOString()
       })
     });
     assert.equal(schedRes.status, 200);
     const schedBody = await schedRes.json();
-    assert.equal(schedBody.match.status, 'handoff_scheduled');
-    assert.match(schedBody.match.recovery.pickupCode, /^REC-[A-F0-9]{6}$/);
+    assert.equal(schedBody.claim.status, 'handoff_scheduled');
+    assert.match(schedBody.claim.recovery.pickupCode, /^REC-[A-F0-9]{6}$/);
 
-    const recRes = await fetch(`${baseUrl}/api/matches/${match.id}/recover`, { method: 'POST' });
+    const recRes = await fetch(`${baseUrl}/api/claims/${claimBody.claim.id}/recover`, {
+      method: 'POST'
+    });
     assert.equal(recRes.status, 200);
     const recBody = await recRes.json();
-    assert.equal(recBody.match.status, 'recovered');
+    assert.equal(recBody.claim.status, 'recovered');
   });
 });

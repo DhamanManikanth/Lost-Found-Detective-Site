@@ -2,10 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sanitizeText,
+  validateClaimInput,
   validateImageDataUrl,
   validateItemInput,
-  validateRecoverySchedule,
-  validateVerificationAnswers
+  validateRecoverySchedule
 } from '../src/utils/validation.js';
 
 describe('Validation & Security Helpers', () => {
@@ -23,7 +23,7 @@ describe('Validation & Security Helpers', () => {
     const withoutLocation = validateItemInput({
       type: 'lost',
       title: 'Blue Hydroflask Bottle',
-      description: 'Lost my dented blue Hydroflask somewhere on campus today.',
+      description: 'Lost my dented blue Hydroflask somewhere today.',
       category: 'accessories',
       color: 'blue',
       location: '',
@@ -43,9 +43,17 @@ describe('Validation & Security Helpers', () => {
     assert.equal(validateImageDataUrl(tinyPng, 2).valid, false);
   });
 
-  it('validates verification answers and recovery schedule', () => {
-    assert.equal(validateVerificationAnswers({ answers: [] }).valid, false);
-    assert.equal(validateVerificationAnswers({ answers: ['sticker', 'blue'] }).valid, true);
+  it('validates user claim input and recovery schedule', () => {
+    assert.equal(validateClaimInput({ itemName: '', privateDetail: '' }).valid, false);
+    assert.equal(
+      validateClaimInput({
+        itemName: 'MacBook',
+        privateDetail: 'Gemini sticker on corner',
+        claimantName: 'Aarav',
+        claimantEmail: 'aarav@example.edu'
+      }).valid,
+      true
+    );
 
     assert.equal(validateRecoverySchedule({ handoffLocation: 'a', scheduledTime: 'bad' }).valid, false);
     assert.equal(

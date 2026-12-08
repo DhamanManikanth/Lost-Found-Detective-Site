@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT_DIR } from '../config.js';
+import { fuzzySearchMatch } from '../utils/fuzzy.js';
 
 /**
  * Creates a clean SVG data URL thumbnail for seeded demo items so zero binary assets are needed.
@@ -35,7 +36,7 @@ function createInitialSeed() {
       contactEmail: 'aarav@example.edu',
       secretDetails: '',
       imageDataUrl: makeSeedSvg('LAPTOP', '#1e293b', '#38bdf8'),
-      status: 'matched',
+      status: 'open',
       aiAnalysis: {
         provider: 'heuristic-fallback',
         model: 'local-nlp-v1',
@@ -64,7 +65,7 @@ function createInitialSeed() {
       contactEmail: 'security@example.edu',
       secretDetails: 'Gemini AI sticker on bottom-right corner, navy Tomtoc sleeve, silver USB-C dongle in front pocket',
       imageDataUrl: makeSeedSvg('FOUND', '#0f172a', '#34d399'),
-      status: 'matched',
+      status: 'open',
       aiAnalysis: {
         provider: 'heuristic-fallback',
         model: 'local-nlp-v1',
@@ -79,19 +80,17 @@ function createInitialSeed() {
       createdAt: h(3.8)
     },
     {
-      id: 'item-lost-2',
-      type: 'lost',
+      id: 'item-found-2',
+      type: 'found',
       title: 'Brown Leather Bifold Wallet',
-      description: 'Lost a worn brown leather bifold wallet near the Engineering Quad coffee kiosk around noon. Contains student ID and transit pass.',
+      description: 'Found a worn brown leather bifold wallet near the Engineering Quad coffee kiosk around noon.',
       category: 'wallet',
       color: 'brown',
       location: 'Engineering Quad Coffee Kiosk',
-      latitude: 37.4292,
-      longitude: -122.1731,
-      timestamp: h(14),
-      contactName: 'Maya Patel',
-      contactEmail: 'maya@example.edu',
-      secretDetails: '',
+      timestamp: h(5),
+      contactName: 'Kiran Verma',
+      contactEmail: 'kiran@example.edu',
+      secretDetails: 'Student ID card and blue transit pass inside',
       imageDataUrl: makeSeedSvg('WALLET', '#271a14', '#f59e0b'),
       status: 'open',
       aiAnalysis: {
@@ -100,79 +99,30 @@ function createInitialSeed() {
         detectedCategory: 'wallet',
         colors: ['brown'],
         brandOrModel: '',
-        distinctiveFeatures: ['bifold', 'leather', 'student id'],
+        distinctiveFeatures: ['bifold', 'leather'],
         keywords: ['brown', 'leather', 'bifold', 'wallet', 'engineering', 'quad'],
         condition: 'worn',
-        visualSummary: 'Worn brown leather bifold wallet lost near Engineering Quad'
+        visualSummary: 'Worn brown leather bifold wallet found near Engineering Quad'
       },
-      createdAt: h(13)
+      createdAt: h(4.8)
     }
   ];
 
-  const matches = [
-    {
-      id: 'match-seed-1',
-      lostItemId: 'item-lost-1',
-      foundItemId: 'item-found-1',
-      score: 0.89,
-      breakdown: {
-        semantic: 0.88,
-        spatial: 0.99,
-        temporal: 0.96,
-        attribute: 0.75
-      },
-      reasoning: 'High visual & semantic overlap (Apple MacBook/laptop in navy/blue sleeve), 25m spatial proximity at Central Library, and found 2 hours after reported loss.',
-      status: 'verifying',
-      questions: [
-        { id: 'q1', question: 'What sticker or marking is on the laptop or sleeve?', hint: 'Location and design' },
-        { id: 'q2', question: 'What brand is the protective sleeve and what accessory is in the front pocket?', hint: 'Sleeve brand + pocket item' },
-        { id: 'q3', question: 'Which floor and area of Central Library was it left at?', hint: 'Floor and zone' }
-      ],
-      verificationResult: null,
-      recovery: null,
-      createdAt: h(3.7),
-      updatedAt: h(3.7)
-    }
-  ];
+  const claims = [];
 
-  const notifications = [
-    {
-      id: 'notif-seed-1',
-      recipientEmail: 'aarav@example.edu',
-      type: 'match_found',
-      title: 'Potential Match Found (89% confidence)',
-      message: 'Your lost "Space Gray MacBook Pro 14"" matched with a found item at Central Library Level 2. Complete ownership verification to unlock recovery.',
-      matchId: 'match-seed-1',
-      read: false,
-      createdAt: h(3.7)
-    }
-  ];
+  const notifications = [];
 
   const agentLogs = [
     {
       id: 'log-seed-1',
       agent: 'Visual Review',
       action: 'Reviewed found report: "Apple Laptop in Dark Blue Padded Case"',
-      detail: 'Identified as electronics (blue, gray).',
+      detail: 'Identified as electronics (blue, gray). Ready for owner lookup.',
       timestamp: h(3.8)
-    },
-    {
-      id: 'log-seed-2',
-      agent: 'Smart Matcher',
-      action: 'Found an 89% match for "Space Gray MacBook Pro 14\\""',
-      detail: 'Strong overlap across description, navy sleeve, and Central Library timeline.',
-      timestamp: h(3.7)
-    },
-    {
-      id: 'log-seed-3',
-      agent: 'Ownership Check',
-      action: 'Prepared 3 verification questions and notified Aarav',
-      detail: 'Waiting for owner response before sharing contact details.',
-      timestamp: h(3.7)
     }
   ];
 
-  return { items, matches, notifications, agentLogs };
+  return { items, claims, notifications, agentLogs };
 }
 
 /**
@@ -187,7 +137,7 @@ export class LostFoundStore {
       try {
         const raw = fs.readFileSync(this.persistPath, 'utf8');
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.items) && Array.isArray(parsed.matches)) {
+        if (Array.isArray(parsed.items) && Array.isArray(parsed.claims)) {
           this.data = parsed;
         }
       } catch {
@@ -219,9 +169,8 @@ export class LostFoundStore {
       if (type && item.type !== type) return false;
       if (status && item.status !== status) return false;
       if (search) {
-        const q = search.toLowerCase();
-        const hay = `${item.title} ${item.description} ${item.location} ${item.category} ${item.color}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const hay = `${item.title} ${item.description} ${item.location || ''} ${item.category} ${item.color || ''}`;
+        if (!fuzzySearchMatch(search, hay)) return false;
       }
       return true;
     });
@@ -245,36 +194,30 @@ export class LostFoundStore {
     return this.data.items[idx];
   }
 
-  getMatches() {
-    return this.data.matches;
+  getClaims() {
+    return this.data.claims;
   }
 
-  getMatchById(id) {
-    return this.data.matches.find((m) => m.id === id) || null;
+  getClaimById(id) {
+    return this.data.claims.find((c) => c.id === id) || null;
   }
 
-  findExistingMatch(lostItemId, foundItemId) {
-    return this.data.matches.find(
-      (m) => m.lostItemId === lostItemId && m.foundItemId === foundItemId
-    ) || null;
-  }
-
-  addMatch(match) {
-    this.data.matches.unshift(match);
+  addClaim(claim) {
+    this.data.claims.unshift(claim);
     this.save();
-    return match;
+    return claim;
   }
 
-  updateMatch(id, patch) {
-    const idx = this.data.matches.findIndex((m) => m.id === id);
+  updateClaim(id, patch) {
+    const idx = this.data.claims.findIndex((c) => c.id === id);
     if (idx === -1) return null;
-    this.data.matches[idx] = {
-      ...this.data.matches[idx],
+    this.data.claims[idx] = {
+      ...this.data.claims[idx],
       ...patch,
       updatedAt: new Date().toISOString()
     };
     this.save();
-    return this.data.matches[idx];
+    return this.data.claims[idx];
   }
 
   getNotifications() {

@@ -1,13 +1,14 @@
 const state = {
   items: [],
-  matches: [],
+  claims: [],
   notifications: [],
   agentLogs: [],
   health: null,
-  imageDataUrl: ''
+  imageDataUrl: '',
+  selectedItem: null
 };
 
-const tabs = ['report', 'matches', 'browse', 'agents'];
+const tabs = ['find', 'report', 'agents'];
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -62,25 +63,41 @@ async function api(url, options = {}) {
   return data;
 }
 
+async function fetchFilteredItems() {
+  const type = document.getElementById('filter-type').value;
+  const search = document.getElementById('filter-search').value.trim();
+  const params = new URLSearchParams();
+  if (type) params.set('type', type);
+  if (search) params.set('search', search);
+  const res = await api(`/api/items?${params.toString()}`);
+  state.items = res.items;
+  renderItems();
+}
+
 async function refreshAll() {
-  const [health, itemsRes, matchesRes, notifsRes, logsRes] = await Promise.all([
+  const type = document.getElementById('filter-type').value;
+  const search = document.getElementById('filter-search').value.trim();
+  const params = new URLSearchParams();
+  if (type) params.set('type', type);
+  if (search) params.set('search', search);
+
+  const [health, itemsRes, claimsRes, notifsRes, logsRes] = await Promise.all([
     api('/api/health'),
-    api('/api/items'),
-    api('/api/matches'),
+    api(`/api/items?${params.toString()}`),
+    api('/api/claims'),
     api('/api/notifications'),
     api('/api/agent-logs')
   ]);
 
   state.health = health;
   state.items = itemsRes.items;
-  state.matches = matchesRes.matches;
+  state.claims = claimsRes.claims;
   state.notifications = notifsRes.notifications;
   state.agentLogs = logsRes.logs;
 
   renderHeaderAndStats();
-  renderMatches();
   renderItems();
-  renderAgentsAndNotifications();
+  renderClaimsAndActivity();
 }
 
 function renderHeaderAndStats() {
@@ -92,247 +109,190 @@ function renderHeaderAndStats() {
 
   const unread = state.notifications.filter((n) => !n.read).length;
   document.getElementById('stat-total').textContent = String(state.health.stats.totalItems);
-  document.getElementById('stat-matches').textContent = String(state.health.stats.matches);
+  document.getElementById('stat-claims').textContent = String(state.health.stats.claims);
   document.getElementById('stat-recovered').textContent = String(state.health.stats.recovered);
   document.getElementById('stat-alerts').textContent = String(unread);
 
-  document.getElementById('badge-matches').textContent = String(state.matches.length);
-  document.getElementById('badge-items').textContent = String(state.items.length);
-  document.getElementById('badge-notifs').textContent = String(unread);
+  document.getElementById('badge-items').textContent = String(state.health.stats.totalItems);
+  document.getElementById('badge-claims').textContent = String(state.claims.length);
+}
+
+function openClaimStep(item) {
+  state.selectedItem = item;
+  renderItems();
+
+  const section = document.getElementById('claim-section');
+  document.getElementById('claim-selected-title').textContent = item.title;
+  document.getElementById('claim-selected-desc').textContent = item.description;
+  document.getElementById('claim-feedback').hidden = true;
+  document.getElementById('claim-form').reset();
+  section.hidden = false;
+  section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  document.getElementById('claim-item-name').focus();
 }
 
 function renderItems() {
   const grid = document.getElementById('items-grid');
   grid.innerHTML = '';
 
-  const typeFilter = document.getElementById('filter-type').value;
-  const search = document.getElementById('filter-search').value.trim().toLowerCase();
-
-  const filtered = state.items.filter((item) => {
-    if (typeFilter && item.type !== typeFilter) return false;
-    if (search) {
-      const hay = `${item.title} ${item.description} ${item.location || ''} ${item.color} ${item.category}`.toLowerCase();
-      if (!hay.includes(search)) return false;
-    }
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    grid.appendChild(el('p', { className: 'card', textContent: 'No reports match your search.' }));
+  if (state.items.length === 0) {
+    grid.appendChild(el('p', { className: 'card', textContent: 'No items match your search.' }));
     return;
   }
 
-  for (const item of filtered) {
+  for (const item of state.items) {
+    const isSelected = state.selectedItem?.id === item.id;
     const locationLabel = item.location ? `Location: ${item.location}` : 'Location: Not specified';
-    const card = el('article', { className: 'card item-card' }, [
-      item.imageDataUrl
-        ? el('img', { src: item.imageDataUrl, alt: `${item.title} photo`, className: 'item-thumb' })
-        : null,
-      el('div', { className: 'tag-row' }, [
-        el('span', { className: `tag tag-${item.type}`, textContent: item.type }),
-        el('span', { className: 'tag tag-status', textContent: item.status }),
-        el('span', { className: 'tag', textContent: item.category })
-      ]),
-      el('h3', { textContent: item.title }),
-      el('p', { textContent: item.description }),
-      el('p', { className: 'field-hint', textContent: `${locationLabel} · ${new Date(item.timestamp).toLocaleString()}` })
-    ]);
+
+    const card = el(
+      'article',
+      {
+        className: `card item-card${isSelected ? ' selected' : ''}`,
+        onClick: () => openClaimStep(item)
+      },
+      [
+        item.imageDataUrl
+          ? el('img', { src: item.imageDataUrl, alt: `${item.title} photo`, className: 'item-thumb' })
+          : null,
+        el('div', { className: 'tag-row' }, [
+          el('span', { className: `tag tag-${item.type}`, textContent: item.type }),
+          el('span', { className: 'tag tag-status', textContent: item.status }),
+          el('span', { className: 'tag', textContent: item.category })
+        ]),
+        el('h3', { textContent: item.title }),
+        el('p', { textContent: item.description }),
+        el('p', { className: 'field-hint', textContent: `${locationLabel} · ${new Date(item.timestamp).toLocaleString()}` }),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-periwinkle btn-sm',
+          textContent: 'THIS IS MINE — NEXT STEP →',
+          onClick: (e) => {
+            e.stopPropagation();
+            openClaimStep(item);
+          }
+        })
+      ]
+    );
     grid.appendChild(card);
   }
 }
 
-function renderMatches() {
-  const container = document.getElementById('matches-list');
-  container.innerHTML = '';
+function renderClaimsAndActivity() {
+  const claimsEl = document.getElementById('claims-list');
+  claimsEl.innerHTML = '';
 
-  if (state.matches.length === 0) {
-    container.appendChild(
+  if (state.claims.length === 0) {
+    claimsEl.appendChild(
       el('p', {
         className: 'card',
-        textContent: 'No matches yet. Submit a lost or found report and we will automatically compare it with open reports.'
+        textContent: 'No claims yet. Go to FIND, select an item that belongs to you, and take the next step.'
       })
     );
-    return;
-  }
-
-  for (const match of state.matches) {
-    const pct = Math.round(match.score * 100);
-    const card = el('article', { className: 'card' });
-
-    card.appendChild(
-      el('div', { className: 'tag-row' }, [
-        el('span', { className: 'tag tag-found', textContent: `${pct}% Match` }),
-        el('span', { className: 'tag tag-status', textContent: match.status.replace('_', ' ') })
-      ])
-    );
-
-    card.appendChild(el('p', { textContent: match.reasoning }));
-
-    card.appendChild(
-      el('div', { className: 'match-pair' }, [
-        el('div', { className: 'sub-box' }, [
-          el('strong', { textContent: `Lost: ${match.lostItem?.title || match.lostItemId}` }),
-          el('p', {
-            className: 'field-hint',
-            textContent: match.lostItem?.location || 'Location not specified'
-          })
-        ]),
-        el('div', { className: 'sub-box' }, [
-          el('strong', { textContent: `Found: ${match.foundItem?.title || match.foundItemId}` }),
-          el('p', {
-            className: 'field-hint',
-            textContent: match.foundItem?.location || 'Location not specified'
-          })
+  } else {
+    for (const claim of state.claims) {
+      const card = el('article', { className: 'card stack-list' });
+      card.appendChild(
+        el('div', { className: 'tag-row' }, [
+          el('span', { className: 'tag tag-found', textContent: claim.status.replace('_', ' ') }),
+          el('span', { className: 'field-hint', textContent: `Claimed as: ${claim.itemName}` })
         ])
-      ])
-    );
+      );
+      card.appendChild(el('strong', { textContent: claim.item?.title || claim.itemId }));
+      card.appendChild(el('p', { textContent: claim.evaluation?.feedback || '' }));
 
-    if (match.status === 'verifying' || match.status === 'needs_review') {
-      const form = el('form', { className: 'sub-box stack-list' });
-      form.appendChild(el('h3', { textContent: 'Confirm Ownership' }));
-      if (match.verificationResult?.feedback) {
-        form.appendChild(el('p', { className: 'form-error', textContent: match.verificationResult.feedback }));
-      }
-
-      const inputs = [];
-      (match.questions || []).forEach((q, idx) => {
-        const inputId = `${match.id}-q-${idx}`;
-        const input = el('input', {
-          id: inputId,
+      if (claim.status === 'verified') {
+        const schedForm = el('form', { className: 'sub-box stack-list' });
+        schedForm.appendChild(el('h3', { textContent: 'Arrange Safe Pickup' }));
+        const locInput = el('input', {
+          id: `${claim.id}-loc`,
           type: 'text',
           required: 'true',
-          placeholder: q.hint || 'Your answer'
+          value: claim.item?.location
+            ? `${claim.item.location} — Reception Desk`
+            : 'Main Reception / Lost & Found Desk'
         });
-        inputs.push(input);
-        form.appendChild(
+        const defaultTime = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16);
+        const timeInput = el('input', {
+          id: `${claim.id}-time`,
+          type: 'datetime-local',
+          required: 'true',
+          value: defaultTime
+        });
+        schedForm.appendChild(
           el('div', { className: 'form-field' }, [
-            el('label', { for: inputId, textContent: `${idx + 1}. ${q.question}` }),
-            input
+            el('label', { for: `${claim.id}-loc`, textContent: 'Meeting Spot' }),
+            locInput
           ])
         );
-      });
-
-      form.appendChild(
-        el('button', { type: 'submit', className: 'btn btn-ink', textContent: 'CONFIRM OWNERSHIP' })
-      );
-
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-          const answers = inputs.map((inp) => inp.value.trim());
-          await api(`/api/matches/${encodeURIComponent(match.id)}/verify`, {
-            method: 'POST',
-            body: JSON.stringify({ answers })
-          });
-          showToast('Ownership check updated.');
-          await refreshAll();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-
-      card.appendChild(form);
-    }
-
-    if (match.status === 'verified') {
-      const schedForm = el('form', { className: 'sub-box stack-list' });
-      schedForm.appendChild(el('h3', { textContent: 'Ownership Confirmed — Arrange Return' }));
-      if (match.verificationResult?.feedback) {
-        schedForm.appendChild(el('p', { className: 'field-hint', textContent: match.verificationResult.feedback }));
+        schedForm.appendChild(
+          el('div', { className: 'form-field' }, [
+            el('label', { for: `${claim.id}-time`, textContent: 'Pickup Date & Time' }),
+            timeInput
+          ])
+        );
+        schedForm.appendChild(
+          el('button', { type: 'submit', className: 'btn btn-sage', textContent: 'SCHEDULE HANDOFF' })
+        );
+        schedForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            await api(`/api/claims/${encodeURIComponent(claim.id)}/schedule`, {
+              method: 'POST',
+              body: JSON.stringify({
+                handoffLocation: locInput.value.trim(),
+                scheduledTime: new Date(timeInput.value).toISOString()
+              })
+            });
+            showToast('Pickup scheduled and code generated!');
+            await refreshAll();
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+        card.appendChild(schedForm);
       }
 
-      const locInput = el('input', {
-        id: `${match.id}-loc`,
-        type: 'text',
-        required: 'true',
-        value: match.suggestedHandoffSpots?.[0]?.name || 'Main Reception / Lost & Found Desk'
-      });
-      const defaultTime = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16);
-      const timeInput = el('input', {
-        id: `${match.id}-time`,
-        type: 'datetime-local',
-        required: 'true',
-        value: defaultTime
-      });
+      if (claim.status === 'handoff_scheduled' && claim.recovery) {
+        card.appendChild(
+          el('div', { className: 'sub-box stack-list' }, [
+            el('h3', { textContent: 'Pickup Scheduled' }),
+            el('p', {}, [
+              'Pickup Code: ',
+              el('span', { className: 'pickup-code', textContent: claim.recovery.pickupCode })
+            ]),
+            el('p', {
+              textContent: `${claim.recovery.handoffLocation} · ${new Date(claim.recovery.scheduledTime).toLocaleString()}`
+            }),
+            el('div', {}, [
+              el('button', {
+                type: 'button',
+                className: 'btn btn-sage btn-sm',
+                textContent: 'MARK AS RETURNED',
+                onClick: async () => {
+                  await api(`/api/claims/${encodeURIComponent(claim.id)}/recover`, { method: 'POST' });
+                  showToast('Item marked as returned!');
+                  await refreshAll();
+                }
+              })
+            ])
+          ])
+        );
+      }
 
-      schedForm.appendChild(
-        el('div', { className: 'form-field' }, [
-          el('label', { for: `${match.id}-loc`, textContent: 'Meeting Spot' }),
-          locInput
-        ])
-      );
-      schedForm.appendChild(
-        el('div', { className: 'form-field' }, [
-          el('label', { for: `${match.id}-time`, textContent: 'Pickup Date & Time' }),
-          timeInput
-        ])
-      );
-      schedForm.appendChild(
-        el('button', { type: 'submit', className: 'btn btn-sage', textContent: 'SCHEDULE HANDOFF' })
-      );
+      if (claim.status === 'recovered') {
+        card.appendChild(
+          el('div', { className: 'sub-box' }, [
+            el('strong', { textContent: `Returned to owner (${claim.recovery?.pickupCode || 'Completed'}).` })
+          ])
+        );
+      }
 
-      schedForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-          await api(`/api/matches/${encodeURIComponent(match.id)}/schedule`, {
-            method: 'POST',
-            body: JSON.stringify({
-              handoffLocation: locInput.value.trim(),
-              scheduledTime: new Date(timeInput.value).toISOString()
-            })
-          });
-          showToast('Handoff scheduled and pickup code ready.');
-          await refreshAll();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-
-      card.appendChild(schedForm);
+      claimsEl.appendChild(card);
     }
-
-    if (match.status === 'handoff_scheduled' && match.recovery) {
-      const box = el('div', { className: 'sub-box stack-list' }, [
-        el('h3', { textContent: 'Pickup Scheduled' }),
-        el('p', {}, [
-          'Pickup Code: ',
-          el('span', { className: 'pickup-code', textContent: match.recovery.pickupCode })
-        ]),
-        el('p', {
-          textContent: `Meeting Spot: ${match.recovery.handoffLocation} · ${new Date(match.recovery.scheduledTime).toLocaleString()}`
-        }),
-        el('div', {}, [
-          el('button', {
-            type: 'button',
-            className: 'btn btn-sage btn-sm',
-            textContent: 'MARK AS RETURNED',
-            onClick: async () => {
-              await api(`/api/matches/${encodeURIComponent(match.id)}/recover`, { method: 'POST' });
-              showToast('Item marked as returned.');
-              await refreshAll();
-            }
-          })
-        ])
-      ]);
-      card.appendChild(box);
-    }
-
-    if (match.status === 'recovered') {
-      card.appendChild(
-        el('div', { className: 'sub-box' }, [
-          el('strong', { textContent: `Returned to owner (${match.recovery?.pickupCode || 'Completed'}).` })
-        ])
-      );
-    }
-
-    container.appendChild(card);
   }
-}
 
-function renderAgentsAndNotifications() {
   const notifsEl = document.getElementById('notifications-list');
   notifsEl.innerHTML = '';
-
   if (state.notifications.length === 0) {
     notifsEl.appendChild(el('p', { className: 'card', textContent: 'No notifications yet.' }));
   } else {
@@ -382,17 +342,61 @@ function setupEventListeners() {
     document.getElementById(`tab-${name}`).addEventListener('click', () => switchTab(name));
   }
 
+  document.getElementById('cta-find-btn').addEventListener('click', () => {
+    switchTab('find');
+    document.getElementById('filter-search').focus();
+  });
+
   document.getElementById('cta-report-btn').addEventListener('click', () => {
     switchTab('report');
     document.getElementById('item-title').focus();
   });
 
-  document.getElementById('cta-matches-btn').addEventListener('click', () => {
-    switchTab('matches');
+  document.getElementById('filter-type').addEventListener('change', fetchFilteredItems);
+  document.getElementById('filter-search').addEventListener('input', fetchFilteredItems);
+
+  document.getElementById('close-claim-btn').addEventListener('click', () => {
+    state.selectedItem = null;
+    document.getElementById('claim-section').hidden = true;
+    renderItems();
   });
 
-  document.getElementById('filter-type').addEventListener('change', renderItems);
-  document.getElementById('filter-search').addEventListener('input', renderItems);
+  document.getElementById('claim-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.selectedItem) return;
+
+    const feedbackEl = document.getElementById('claim-feedback');
+    feedbackEl.hidden = true;
+    const form = e.target;
+
+    try {
+      const res = await api(`/api/items/${encodeURIComponent(state.selectedItem.id)}/claim`, {
+        method: 'POST',
+        body: JSON.stringify({
+          itemName: form.itemName.value,
+          privateDetail: form.privateDetail.value,
+          claimantName: form.claimantName.value,
+          claimantEmail: form.claimantEmail.value
+        })
+      });
+
+      await refreshAll();
+      if (res.claim.status === 'verified') {
+        showToast('Ownership confirmed! Arrange your pickup in the Activity tab.');
+        document.getElementById('claim-section').hidden = true;
+        state.selectedItem = null;
+        switchTab('agents');
+      } else {
+        feedbackEl.className = 'form-error full-span';
+        feedbackEl.textContent = res.claim.evaluation?.feedback || 'Details did not match. Please try again.';
+        feedbackEl.hidden = false;
+      }
+    } catch (err) {
+      feedbackEl.className = 'form-error full-span';
+      feedbackEl.textContent = err.message;
+      feedbackEl.hidden = false;
+    }
+  });
 
   document.querySelectorAll('input[name="type"]').forEach((radio) => {
     radio.addEventListener('change', (e) => {
@@ -449,7 +453,7 @@ function setupEventListeners() {
     };
 
     try {
-      const result = await api('/api/items', {
+      await api('/api/items', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
@@ -458,14 +462,8 @@ function setupEventListeners() {
       document.getElementById('image-preview-wrap').hidden = true;
       document.getElementById('secret-details-group').hidden = true;
       await refreshAll();
-
-      if (result.matchesCreated.length > 0) {
-        showToast(`We found ${result.matchesCreated.length} potential match(es) for your report.`);
-        switchTab('matches');
-      } else {
-        showToast('Report submitted. We will notify you as soon as a match appears.');
-        switchTab('browse');
-      }
+      showToast('Report submitted! It is now listed under Find Missing Items.');
+      switchTab('find');
     } catch (err) {
       errorBox.textContent = err.message;
       errorBox.hidden = false;
@@ -474,6 +472,8 @@ function setupEventListeners() {
 
   document.getElementById('reset-demo-btn').addEventListener('click', async () => {
     await api('/api/demo/reset', { method: 'POST' });
+    state.selectedItem = null;
+    document.getElementById('claim-section').hidden = true;
     await refreshAll();
     showToast('Demo data reset.');
   });

@@ -4,17 +4,16 @@ import path from 'node:path';
 import { config, ROOT_DIR } from './config.js';
 import { defaultStore } from './db/store.js';
 import {
-  processNewItemWorkflow,
-  processRecoveryCompletionWorkflow,
-  processRecoveryScheduleWorkflow,
-  processVerificationWorkflow
+  processClaimRecoverWorkflow,
+  processClaimScheduleWorkflow,
+  processItemClaimWorkflow,
+  processNewItemWorkflow
 } from './agents/orchestrator.js';
-import { suggestHandoffSpots } from './agents/recoveryAgent.js';
 import { isGeminiConfigured } from './services/geminiService.js';
 import {
+  validateClaimInput,
   validateItemInput,
-  validateRecoverySchedule,
-  validateVerificationAnswers
+  validateRecoverySchedule
 } from './utils/validation.js';
 
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -69,9 +68,6 @@ function readJsonBody(req, maxBytes) {
   });
 }
 
-/**
- * Redacts private secretDetails and contactEmail from public item views.
- */
 function redactItemForPublic(item, revealContact = false) {
   const { secretDetails, contactEmail, ...safe } = item;
   return {
@@ -81,19 +77,12 @@ function redactItemForPublic(item, revealContact = false) {
   };
 }
 
-/**
- * Hydrates a match with redacted lost/found items and suggested handoff spots.
- */
-function hydrateMatch(store, match) {
-  const lostItem = store.getItemById(match.lostItemId);
-  const foundItem = store.getItemById(match.foundItemId);
-  const isVerifiedOrBeyond = ['verified', 'handoff_scheduled', 'recovered'].includes(match.status);
-
+function hydrateClaim(store, claim) {
+  const item = store.getItemById(claim.itemId);
+  const isVerified = ['verified', 'handoff_scheduled', 'recovered'].includes(claim.status);
   return {
-    ...match,
-    lostItem: lostItem ? redactItemForPublic(lostItem, isVerifiedOrBeyond) : null,
-    foundItem: foundItem ? redactItemForPublic(foundItem, isVerifiedOrBeyond) : null,
-    suggestedHandoffSpots: foundItem ? suggestHandoffSpots(foundItem) : []
+    ...claim,
+    item: item ? redactItemForPublic(item, isVerified) : null
   };
 }
 
@@ -114,7 +103,7 @@ function serveStaticFile(res, reqPath) {
 }
 
 /**
- * Creates the HTTP server with injected store for clean unit/integration testing.
+ * Creates the HTTP server with injected store.
  */
 export function createApp(store = defaultStore) {
   return http.createServer(async (req, res) => {
@@ -123,10 +112,9 @@ export function createApp(store = defaultStore) {
     const method = (req.method || 'GET').toUpperCase();
 
     try {
-      // Health & AI status endpoint
       if (method === 'GET' && pathname === '/api/health') {
         const items = store.getItems();
-        const matches = store.getMatches();
+        const claims = store.getClaims();
         return sendJson(res, 200, {
           status: 'ok',
           googleServices: {
@@ -137,13 +125,12 @@ export function createApp(store = defaultStore) {
             totalItems: items.length,
             lostItems: items.filter((i) => i.type === 'lost').length,
             foundItems: items.filter((i) => i.type === 'found').length,
-            matches: matches.length,
-            recovered: matches.filter((m) => m.status === 'recovered').length
+            claims: claims.length,
+            recovered: claims.filter((c) => c.status === 'recovered').length
           }
         });
       }
 
-      // List items
       if (method === 'GET' && pathname === '/api/items') {
         const type = url.searchParams.get('type') || undefined;
         const status = url.searchParams.get('status') || undefined;
@@ -152,88 +139,75 @@ export function createApp(store = defaultStore) {
         return sendJson(res, 200, { items });
       }
 
-      // Create lost or found item + trigger autonomous agent pipeline
       if (method === 'POST' && pathname === '/api/items') {
         const body = await readJsonBody(req, config.maxJsonBodyBytes);
         const validation = validateItemInput(body, config.maxUploadBytes);
         if (!validation.valid) {
           return sendJson(res, 400, { error: 'Validation failed', details: validation.errors });
         }
-
         const result = await processNewItemWorkflow({ store, input: validation.data });
-        return sendJson(res, 201, {
-          item: redactItemForPublic(result.item, false),
-          matchesCreated: result.matches.map((m) => hydrateMatch(store, m))
-        });
+        return sendJson(res, 201, { item: redactItemForPublic(result.item, false) });
       }
 
-      // List matches
-      if (method === 'GET' && pathname === '/api/matches') {
-        const matches = store.getMatches().map((m) => hydrateMatch(store, m));
-        return sendJson(res, 200, { matches });
-      }
-
-      // Submit ownership verification answers
-      const verifyMatch = /^\/api\/matches\/([^/]+)\/verify$/.exec(pathname);
-      if (method === 'POST' && verifyMatch) {
-        const matchId = decodeURIComponent(verifyMatch[1]);
-        const match = store.getMatchById(matchId);
-        if (!match) {
-          return sendJson(res, 404, { error: 'Match not found' });
+      // User-initiated claim: click item -> take next step -> enter itemName + privateDetail
+      const claimRoute = /^\/api\/items\/([^/]+)\/claim$/.exec(pathname);
+      if (method === 'POST' && claimRoute) {
+        const itemId = decodeURIComponent(claimRoute[1]);
+        const item = store.getItemById(itemId);
+        if (!item) {
+          return sendJson(res, 404, { error: 'Item not found' });
         }
         const body = await readJsonBody(req, config.maxJsonBodyBytes);
-        const validation = validateVerificationAnswers(body);
+        const validation = validateClaimInput(body);
         if (!validation.valid) {
           return sendJson(res, 400, { error: 'Validation failed', details: validation.errors });
         }
-        const updated = await processVerificationWorkflow({
+        const claim = await processItemClaimWorkflow({
           store,
-          match,
-          answers: validation.data.answers
+          item,
+          ...validation.data
         });
-        return sendJson(res, 200, { match: hydrateMatch(store, updated) });
+        return sendJson(res, 201, { claim: hydrateClaim(store, claim) });
       }
 
-      // Schedule recovery handoff
-      const scheduleMatch = /^\/api\/matches\/([^/]+)\/schedule$/.exec(pathname);
-      if (method === 'POST' && scheduleMatch) {
-        const matchId = decodeURIComponent(scheduleMatch[1]);
-        const match = store.getMatchById(matchId);
-        if (!match) {
-          return sendJson(res, 404, { error: 'Match not found' });
+      if (method === 'GET' && pathname === '/api/claims') {
+        const claims = store.getClaims().map((c) => hydrateClaim(store, c));
+        return sendJson(res, 200, { claims });
+      }
+
+      const scheduleRoute = /^\/api\/claims\/([^/]+)\/schedule$/.exec(pathname);
+      if (method === 'POST' && scheduleRoute) {
+        const claimId = decodeURIComponent(scheduleRoute[1]);
+        const claim = store.getClaimById(claimId);
+        if (!claim) {
+          return sendJson(res, 404, { error: 'Claim not found' });
         }
-        if (match.status !== 'verified' && match.status !== 'handoff_scheduled') {
-          return sendJson(res, 409, { error: 'Ownership must be verified before scheduling recovery.' });
+        if (claim.status !== 'verified' && claim.status !== 'handoff_scheduled') {
+          return sendJson(res, 409, { error: 'Ownership must be verified before scheduling pickup.' });
         }
         const body = await readJsonBody(req, config.maxJsonBodyBytes);
         const validation = validateRecoverySchedule(body);
         if (!validation.valid) {
           return sendJson(res, 400, { error: 'Validation failed', details: validation.errors });
         }
-        const updated = processRecoveryScheduleWorkflow({
-          store,
-          match,
-          ...validation.data
-        });
-        return sendJson(res, 200, { match: hydrateMatch(store, updated) });
+        const updated = processClaimScheduleWorkflow({ store, claim, ...validation.data });
+        return sendJson(res, 200, { claim: hydrateClaim(store, updated) });
       }
 
-      // Complete recovery pickup
-      const recoverMatch = /^\/api\/matches\/([^/]+)\/recover$/.exec(pathname);
-      if (method === 'POST' && recoverMatch) {
-        const matchId = decodeURIComponent(recoverMatch[1]);
-        const match = store.getMatchById(matchId);
-        if (!match) {
-          return sendJson(res, 404, { error: 'Match not found' });
+      const recoverRoute = /^\/api\/claims\/([^/]+)\/recover$/.exec(pathname);
+      if (method === 'POST' && recoverRoute) {
+        const claimId = decodeURIComponent(recoverRoute[1]);
+        const claim = store.getClaimById(claimId);
+        if (!claim) {
+          return sendJson(res, 404, { error: 'Claim not found' });
         }
-        if (match.status !== 'handoff_scheduled' && match.status !== 'verified') {
-          return sendJson(res, 409, { error: 'Match must be verified or scheduled before completing recovery.' });
+        if (claim.status !== 'handoff_scheduled' && claim.status !== 'verified') {
+          return sendJson(res, 409, { error: 'Claim must be verified before marking returned.' });
         }
-        const updated = processRecoveryCompletionWorkflow({ store, match });
-        return sendJson(res, 200, { match: hydrateMatch(store, updated) });
+        const updated = processClaimRecoverWorkflow({ store, claim });
+        return sendJson(res, 200, { claim: hydrateClaim(store, updated) });
       }
 
-      // Notifications
       if (method === 'GET' && pathname === '/api/notifications') {
         return sendJson(res, 200, { notifications: store.getNotifications() });
       }
@@ -246,12 +220,10 @@ export function createApp(store = defaultStore) {
         return sendJson(res, 200, { notification: updated });
       }
 
-      // Agent activity logs
       if (method === 'GET' && pathname === '/api/agent-logs') {
         return sendJson(res, 200, { logs: store.getAgentLogs() });
       }
 
-      // Reset demo data (useful for live demos)
       if (method === 'POST' && pathname === '/api/demo/reset') {
         store.reset();
         return sendJson(res, 200, { reset: true });

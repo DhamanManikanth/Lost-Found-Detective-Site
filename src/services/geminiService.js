@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { fuzzyTextOverlap } from '../utils/fuzzy.js';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -253,20 +254,17 @@ export async function generateVerificationQuestionsWithAI({ foundItem, lostItem 
 }
 
 /**
- * Evaluates claimant's verification answers against found item details.
+ * Evaluates a user's claim (itemName + privateDetail) against a reported item.
+ * Tolerates spelling mistakes and typos.
  */
-export async function evaluateVerificationWithAI({ foundItem, questions, answers }) {
-  const qaPairs = questions.map((q, i) => ({
-    question: q.question,
-    answer: answers[i] || ''
-  }));
-
+export async function evaluateClaimWithAI({ item, itemName, privateDetail }) {
   const prompt = [
-    'You are the Verification Agent for a Lost & Found Detective platform.',
-    'Evaluate whether the claimant answers convincingly match the FOUND item description and secretDetails.',
+    'You are an Ownership Verification assistant for a Lost & Found platform.',
+    'Compare the claimant input (itemName and privateDetail) against the reported item.',
+    'IMPORTANT: Ignore spelling mistakes, typos, and minor wording differences. Match based on meaning and key details.',
     'Return strict JSON: { "verified": boolean, "confidence": number (0 to 1), "feedback": string }.',
-    `FOUND ITEM: title="${foundItem.title}", color="${foundItem.color}", description="${foundItem.description}", secretDetails="${foundItem.secretDetails || 'none'}"`,
-    `CLAIMANT Q&A: ${JSON.stringify(qaPairs)}`
+    `REPORTED ITEM: title="${item.title}", color="${item.color}", description="${item.description}", secretDetails="${item.secretDetails || 'none'}"`,
+    `CLAIMANT INPUT: itemName="${itemName}", privateDetail="${privateDetail}"`
   ].join('\n');
 
   const geminiResult = await callGemini({ prompt, expectJson: true });
@@ -278,38 +276,29 @@ export async function evaluateVerificationWithAI({ foundItem, questions, answers
       provider: 'gemini-api',
       verified: geminiResult.verified,
       confidence,
-      feedback: String(geminiResult.feedback || 'Evaluated by Gemini Verification Agent.')
+      feedback: String(geminiResult.feedback || 'Ownership checked.')
     };
   }
 
-  // Deterministic fallback evaluation: check overlap against secretDetails + description + color
-  const referenceText = `${foundItem.secretDetails || ''} ${foundItem.description} ${foundItem.color} ${foundItem.title}`.toLowerCase();
-  const refTokens = new Set(extractKeywords(referenceText));
-  const answerText = answers.join(' ').toLowerCase();
-  const ansTokens = extractKeywords(answerText);
+  // Spelling-tolerant fuzzy fallback
+  const titleReference = `${item.title} ${item.color} ${item.category}`;
+  const detailReference = `${item.secretDetails || ''} ${item.description} ${item.title}`;
 
-  let hits = 0;
-  for (const token of ansTokens) {
-    if (refTokens.has(token) || referenceText.includes(token)) {
-      hits += 1;
-    }
-  }
+  const nameScore = fuzzyTextOverlap(itemName, titleReference);
+  const detailScore = fuzzyTextOverlap(privateDetail, detailReference);
 
-  // Reward detailed answers when no secretDetails were provided
-  const avgLen = answers.reduce((sum, a) => sum + a.trim().length, 0) / Math.max(1, answers.length);
-  const rawScore = foundItem.secretDetails
-    ? Math.min(1, (hits / Math.max(2, Math.min(refTokens.size, 6))) * 0.85 + (avgLen >= 8 ? 0.15 : 0))
-    : Math.min(1, (hits * 0.22) + (avgLen >= 10 ? 0.35 : 0.1));
+  const combined = item.secretDetails
+    ? Number((nameScore * 0.35 + detailScore * 0.65).toFixed(2))
+    : Number((nameScore * 0.5 + detailScore * 0.5).toFixed(2));
 
-  const confidence = Number(rawScore.toFixed(2));
-  const verified = confidence >= 0.45;
+  const verified = combined >= 0.35 || (nameScore >= 0.45 && detailScore >= 0.25);
 
   return {
-    provider: 'heuristic-fallback',
+    provider: 'fuzzy-matcher',
     verified,
-    confidence,
+    confidence: combined,
     feedback: verified
-      ? `Ownership verified (${Math.round(confidence * 100)}% confidence): specific details align with the found item.`
-      : `Verification inconclusive (${Math.round(confidence * 100)}% confidence): answers did not sufficiently match hidden item details.`
+      ? 'Ownership confirmed — your item name and verification details match this report.'
+      : 'The details provided did not closely match this item. Please double-check and try again with more specific details.'
   };
 }

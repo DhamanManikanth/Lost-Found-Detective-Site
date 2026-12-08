@@ -470,6 +470,38 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.item-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 #141414;
+}
+
+.item-card.selected {
+  background: #fef9c3;
+}
+
+.claim-panel {
+  margin-top: 1.75rem;
+  background: var(--surface);
+}
+
+.claim-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.claim-header h3 {
+  margin: 0.4rem 0 0.25rem;
+  font-size: 1.25rem;
 }
 
 .item-card h3 {
