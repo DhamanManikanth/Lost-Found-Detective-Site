@@ -1,13 +1,14 @@
 :root {
-  --bg-cream: #f6f3ec;
+  --bg-cream: #ffffff;
   --surface: #ffffff;
+  --surface-soft: #f8fafc;
   --ink: #141414;
   --ink-muted: #4b5563;
   --periwinkle: #a5b4fc;
   --coral: #f06449;
   --sage: #b8dfb2;
-  --peach-aura: rgba(240, 100, 73, 0.16);
-  --blue-aura: rgba(165, 180, 252, 0.28);
+  --peach-aura: rgba(240, 100, 73, 0.12);
+  --blue-aura: rgba(165, 180, 252, 0.22);
   --border: 2px solid #141414;
   --shadow-sm: 2px 2px 0 #141414;
   --shadow-md: 4px 4px 0 #141414;
@@ -365,8 +366,8 @@ body {
 }
 
 .btn-ink {
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--periwinkle);
+  color: var(--ink);
 }
 
 .btn-periwinkle {

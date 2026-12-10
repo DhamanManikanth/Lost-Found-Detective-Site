@@ -13,7 +13,7 @@ import { fuzzySearchMatch } from '../utils/fuzzy.js';
  * @returns {string}
  */
 function makeSeedSvg(label, bg, accent) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" rx="16" fill="${bg}"/><circle cx="160" cy="82" r="38" fill="${accent}" opacity="0.22"/><text x="160" y="92" font-family="system-ui,sans-serif" font-size="28" font-weight="700" fill="${accent}" text-anchor="middle">${label}</text><text x="160" y="152" font-family="system-ui,sans-serif" font-size="13" fill="#cbd5e1" text-anchor="middle">Sample Item Preview</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" rx="16" fill="${bg}"/><circle cx="160" cy="82" r="38" fill="${accent}" opacity="0.22"/><text x="160" y="92" font-family="system-ui,sans-serif" font-size="28" font-weight="800" fill="#141414" text-anchor="middle">${label}</text><text x="160" y="152" font-family="system-ui,sans-serif" font-size="13" fill="#475569" text-anchor="middle">Sample Item Preview</text></svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
@@ -36,7 +36,7 @@ function createInitialSeed() {
       contactName: 'Aarav Sharma',
       contactEmail: 'aarav@example.edu',
       secretDetails: '',
-      imageDataUrl: makeSeedSvg('LAPTOP', '#1e293b', '#38bdf8'),
+      imageDataUrl: makeSeedSvg('LAPTOP', '#eef2ff', '#4f46e5'),
       status: 'open',
       aiAnalysis: {
         provider: 'heuristic-fallback',
@@ -65,7 +65,7 @@ function createInitialSeed() {
       contactName: 'Campus Security Desk',
       contactEmail: 'security@example.edu',
       secretDetails: 'Gemini AI sticker on bottom-right corner, navy Tomtoc sleeve, silver USB-C dongle in front pocket',
-      imageDataUrl: makeSeedSvg('FOUND', '#0f172a', '#34d399'),
+      imageDataUrl: makeSeedSvg('FOUND', '#ecfdf5', '#10b981'),
       status: 'open',
       aiAnalysis: {
         provider: 'heuristic-fallback',
@@ -92,7 +92,7 @@ function createInitialSeed() {
       contactName: 'Kiran Verma',
       contactEmail: 'kiran@example.edu',
       secretDetails: 'Student ID card and blue transit pass inside',
-      imageDataUrl: makeSeedSvg('WALLET', '#271a14', '#f59e0b'),
+      imageDataUrl: makeSeedSvg('WALLET', '#fff7ed', '#f97316'),
       status: 'open',
       aiAnalysis: {
         provider: 'heuristic-fallback',
